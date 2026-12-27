@@ -146,6 +146,7 @@ public sealed class PollingCoordinatorTests
         Assert.Equal(1, summary.NewListings);
         Assert.Equal(1, summary.FailedFetches);
         Assert.Contains("1 из 2", summary.Warning);
+        Assert.Contains("not returned", summary.Warning);
         Assert.Equal(good, Assert.Single(store.Persisted).Offer.ListingId);
         var seen = await store.GetSeenListingIdsAsync(profile.Id, [bad, good], CancellationToken.None);
         Assert.Contains(good, seen);

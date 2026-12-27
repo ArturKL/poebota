@@ -134,6 +134,36 @@ public sealed class HttpTradeReadClientTests
     }
 
     [Fact]
+    public async Task Fetch_HttpFailure_Returns_Failures_For_Current_And_Remaining_Batches()
+    {
+        var handler = new StubHttpMessageHandler(
+            _ => TestData.JsonResponse(
+                """{"result":[{"id":"good","item":{"baseType":"Ring"},"listing":{"indexed":"2026-12-27T01:43:20Z","price":{"amount":1,"currency":"exalted"},"fee":1}}]}"""),
+            _ =>
+            {
+                var response = new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests);
+                response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.Zero);
+                return response;
+            });
+        var client = CreateClient(handler, TestData.Options(maxFetchBatchSize: 1));
+        var ids = new[] { new ListingId("good"), new ListingId("limited"), new ListingId("also-limited") };
+
+        var results = await client.FetchAsync(
+            new TradeFetchRequest(Source, League, "state", ids),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, results.Count);
+        Assert.NotNull(results.Single(item => item.ListingId == new ListingId("good")).Offer);
+        Assert.Contains(
+            "429",
+            results.Single(item => item.ListingId == new ListingId("limited")).Error);
+        Assert.Contains(
+            "429",
+            results.Single(item => item.ListingId == new ListingId("also-limited")).Error);
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Fact]
     public async Task RetryAfter_On_429_Delays_Next_Request()
     {
         var handler = new StubHttpMessageHandler(

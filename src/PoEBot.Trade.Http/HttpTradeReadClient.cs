@@ -66,24 +66,42 @@ public sealed class HttpTradeReadClient : ITradeReadClient
 
         var results = new List<TradeFetchedListing>(requestedIds.Length);
         var batchSize = Math.Max(1, _options.MaxFetchBatchSize);
-        foreach (var batch in requestedIds.Chunk(batchSize))
+        var batches = requestedIds.Chunk(batchSize).ToArray();
+        for (var batchIndex = 0; batchIndex < batches.Length; batchIndex++)
         {
-            var uri = BuildFetchUri(endpoint, request.LeagueId, request.SearchState, batch);
-            var scope = $"{request.SourceId.Value}:fetch";
-            using var httpRequest = CreateRequest(HttpMethod.Get, uri, endpoint, includeOrigin: false);
-            using var response = await SendAsync(httpRequest, scope, cancellationToken);
             try
             {
-                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-                using var document = await JsonDocument.ParseAsync(
-                    stream,
-                    new JsonDocumentOptions { MaxDepth = Math.Max(1, _options.MaxJsonDepth) },
-                    cancellationToken);
-                results.AddRange(ParseFetchResult(document.RootElement, batch, request));
+                var batch = batches[batchIndex];
+                var uri = BuildFetchUri(endpoint, request.LeagueId, request.SearchState, batch);
+                var scope = $"{request.SourceId.Value}:fetch";
+                using var httpRequest = CreateRequest(HttpMethod.Get, uri, endpoint, includeOrigin: false);
+                using var response = await SendAsync(httpRequest, scope, cancellationToken);
+                try
+                {
+                    await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                    using var document = await JsonDocument.ParseAsync(
+                        stream,
+                        new JsonDocumentOptions { MaxDepth = Math.Max(1, _options.MaxJsonDepth) },
+                        cancellationToken);
+                    results.AddRange(ParseFetchResult(document.RootElement, batch, request));
+                }
+                catch (JsonException exception)
+                {
+                    throw new TradeClientException("Торговый API вернул некорректный JSON лотов.", innerException: exception);
+                }
             }
-            catch (JsonException exception)
+            catch (TradeClientException exception)
             {
-                throw new TradeClientException("Торговый API вернул некорректный JSON лотов.", innerException: exception);
+                // Preserve successful batches and failed IDs. The coordinator retries failures on the next sync.
+                for (var remaining = batchIndex; remaining < batches.Length; remaining++)
+                {
+                    foreach (var listingId in batches[remaining])
+                    {
+                        results.Add(new TradeFetchedListing(listingId, null, null, exception.Message));
+                    }
+                }
+
+                break;
             }
         }
 

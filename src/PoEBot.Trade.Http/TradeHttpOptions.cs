@@ -10,7 +10,7 @@ public sealed class TradeHttpOptions
 {
     public int RequestTimeoutSeconds { get; set; } = 20;
     public string UserAgent { get; set; } = "poebota/0.1 (local read-only trade monitor)";
-    public int MaxFetchBatchSize { get; set; } = 1;
+    public int MaxFetchBatchSize { get; set; } = 10;
     public int MaxEncodedStateLength { get; set; } = 16_384;
     public int MaxQueryBytes { get; set; } = 262_144;
     public int MaxJsonDepth { get; set; } = 64;

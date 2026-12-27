@@ -102,6 +102,7 @@ public sealed class PollingCoordinator
 
             var persisted = 0;
             var failed = 0;
+            string? firstFetchError = null;
 
             foreach (var listingId in newIds)
             {
@@ -110,6 +111,7 @@ public sealed class PollingCoordinator
                     item.Offer.Key != new ListingKey(profile.SourceId, profile.LeagueId, listingId))
                 {
                     failed++;
+                    firstFetchError ??= item?.Error;
                     _logger.LogWarning(
                         "Listing details were not available for profile {ProfileId}, listing {ListingId}.",
                         profile.Id.Value,
@@ -139,7 +141,8 @@ public sealed class PollingCoordinator
             }
 
             var warning = failed > 0
-                ? $"Не удалось загрузить детали {failed} из {newIds.Length} новых лотов."
+                ? $"Не удалось загрузить детали {failed} из {newIds.Length} новых лотов." +
+                  (string.IsNullOrWhiteSpace(firstFetchError) ? string.Empty : $" {firstFetchError}")
                 : null;
 
             await _store.RecordSuccessAsync(
