@@ -1,0 +1,41 @@
+# .NET / IDE
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.nupkg
+
+# Секреты и локальная конфигурация
+.env
+.env.*
+secrets/
+*.pfx
+*.pem
+*.key
+appsettings.Local.json
+appsettings.*.Local.json
+
+# Игровые и браузерные данные
+.data/
+artifacts/
+screenshots/
+profiles/
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+
+# Логи, дампы, отчёты инструментов
+*.log
+*.har
+*.dmp
+*.trace
+
+# Временные файлы и ОС
+tmp/
+temp/
+.DS_Store
+Thumbs.db
