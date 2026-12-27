@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PoEBot.Trade.Http\PoEBot.Trade.Http.csproj" />
+    <ProjectReference Include="..\..\src\PoEBot.Application\PoEBot.Application.csproj" />
+    <ProjectReference Include="..\..\src\PoEBot.Domain\PoEBot.Domain.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>
