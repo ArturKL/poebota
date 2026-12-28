@@ -575,6 +575,7 @@ public sealed class ChromeTravelBrowser : ITravelBrowserSession, ITravelRequestE
         {
             Headless = false,
             ViewportSize = null,
+            ChromiumSandbox = true,
             Args = ["--no-first-run", "--no-default-browser-check"],
         };
         if (!string.IsNullOrWhiteSpace(_options.ChromeExecutablePath))
