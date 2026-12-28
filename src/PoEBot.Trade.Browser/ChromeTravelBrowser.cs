@@ -19,6 +19,9 @@ public sealed class ChromeTravelBrowserOptions
 
 public sealed class ChromeTravelBrowser : ITravelBrowserSession, ITravelRequestExecutor, IAsyncDisposable
 {
+    private static readonly TimeSpan SessionReadyTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan SessionReadyPollInterval = TimeSpan.FromMilliseconds(200);
+
     private const string SearchScript = """
         async (arg) => {
           const search = await fetch('/api/trade/search/poe2/' + encodeURIComponent(arg.league), {
@@ -61,12 +64,15 @@ public sealed class ChromeTravelBrowser : ITravelBrowserSession, ITravelRequestE
           const hasLogin = links.some(a => /log\s*in|sign\s*in/i.test((a.innerText || '') + ' ' + (a.getAttribute('href') || '')));
           const hasLogout = links.some(a => /log\s*out|sign\s*out/i.test((a.innerText || '') + ' ' + (a.getAttribute('href') || '')));
           const hasProfileLink = links.some(a => /view-profile|account\//i.test(a.getAttribute('href') || ''));
+          const hasAccountBar = Array.from(document.querySelectorAll('.account-bar__title-style[data-text]'))
+            .some(el => /#\d{3,5}$/.test((el.getAttribute('data-text') || '').trim()));
           return JSON.stringify({
             title: document.title || '',
             text: text.slice(0, 6000),
             hasLogin,
             hasLogout,
-            hasProfileLink
+            hasProfileLink,
+            hasAccountBar
           });
         }
         """;
@@ -634,8 +640,7 @@ public sealed class ChromeTravelBrowser : ITravelBrowserSession, ITravelRequestE
     {
         cancellationToken.ThrowIfCancellationRequested();
         var page = await EnsurePageAsync(cancellationToken);
-        var raw = await page.EvaluateAsync<string>(SessionScript);
-        var snapshot = Deserialize<SessionSnapshot>(raw);
+        var snapshot = await ReadSessionSnapshotAsync(page, cancellationToken);
         if (snapshot is null)
         {
             return BrowserSessionState.Unavailable;
@@ -646,7 +651,7 @@ public sealed class ChromeTravelBrowser : ITravelBrowserSession, ITravelRequestE
             return BrowserSessionState.ChallengeRequired;
         }
 
-        if (snapshot.HasLogout || snapshot.HasProfileLink)
+        if (snapshot.HasLogout || snapshot.HasProfileLink || snapshot.HasAccountBar)
         {
             return BrowserSessionState.SignedIn;
         }
@@ -658,6 +663,32 @@ public sealed class ChromeTravelBrowser : ITravelBrowserSession, ITravelRequestE
 
         return BrowserSessionState.LoginRequired;
     }
+
+    private async Task<SessionSnapshot?> ReadSessionSnapshotAsync(
+        IPage page,
+        CancellationToken cancellationToken)
+    {
+        var deadline = _time.GetUtcNow() + SessionReadyTimeout;
+        while (true)
+        {
+            var raw = await page.EvaluateAsync<string>(SessionScript);
+            var snapshot = Deserialize<SessionSnapshot>(raw);
+            if (snapshot is null || IsSessionReady(snapshot) || _time.GetUtcNow() >= deadline)
+            {
+                return snapshot;
+            }
+
+            await Task.Delay(SessionReadyPollInterval, _time, cancellationToken);
+        }
+    }
+
+    private static bool IsSessionReady(SessionSnapshot snapshot) =>
+        snapshot.HasLogin ||
+        snapshot.HasLogout ||
+        snapshot.HasProfileLink ||
+        snapshot.HasAccountBar ||
+        LooksLikeChallenge(snapshot.Title) ||
+        LooksLikeChallenge(snapshot.Text);
 
     private static bool TryParseFetchedListing(
         JsonElement root,
@@ -1011,5 +1042,6 @@ public sealed class ChromeTravelBrowser : ITravelBrowserSession, ITravelRequestE
         public bool HasLogin { get; set; }
         public bool HasLogout { get; set; }
         public bool HasProfileLink { get; set; }
+        public bool HasAccountBar { get; set; }
     }
 }
