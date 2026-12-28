@@ -1,6 +1,6 @@
 @page "/"
 
-<PageTitle>poebota — read-only polling</PageTitle>
+<PageTitle>poebota — polling и проверка перехода</PageTitle>
 
 <div class="shell">
     <header class="hero">
@@ -8,12 +8,14 @@
             <div class="eyebrow">Path of Exile 2 · торговый мониторинг</div>
             <h1>poebota</h1>
             <p class="hero-copy">
-                Локальный поиск лотов через публичный API. Этап 1.0–1.1 работает
-                <strong>только на чтение</strong>: без входа в игру, без переходов и без покупок.
+                Локальный поиск лотов через публичный API, dry-run и контролируемая
+                <strong>проверка перехода к продавцу без покупки</strong>. Вход в игру и настройки
+                выполняет пользователь.
             </p>
             <div class="badge-row">
-                <span class="badge badge-dry">DRY-RUN · READ-ONLY</span>
-                <span class="badge">Этап 1.0–1.1</span>
+                <span class="badge badge-dry">DRY-RUN ПО УМОЛЧАНИЮ</span>
+                <span class="badge">Этап 1.2</span>
+                <span class="badge badge-muted">БЕЗ ПОКУПОК</span>
             </div>
         </div>
         <div class="worker-card">
@@ -58,6 +60,89 @@
     {
         <div class="alert alert-info" role="status">@_actionMessage</div>
     }
+    @if (!string.IsNullOrWhiteSpace(_travelError))
+    {
+        <div class="alert alert-error" role="alert">@_travelError</div>
+    }
+    @if (!string.IsNullOrWhiteSpace(_travelMessage))
+    {
+        <div class="alert alert-info" role="status">@_travelMessage</div>
+    }
+
+    @if (_pendingTravelOffer is not null && _pendingTravelDecision is not null)
+    {
+        var offer = _pendingTravelOffer;
+        var decision = _pendingTravelDecision;
+        <div class="modal-backdrop" role="presentation">
+            <section class="panel confirm-panel" role="dialog" aria-modal="true" aria-label="Подтверждение проверки перехода">
+                <div class="section-head">
+                    <div>
+                        <h2>Проверить переход без покупки?</h2>
+                        <p class="section-copy">
+                            Бот откроет отдельный профиль Edge, получит свежий лот, отправит
+                            <code>Travel to Hideout</code> и затем проверит витрину Ange. Покупка не выполняется.
+                        </p>
+                    </div>
+                </div>
+                <div class="confirm-summary">
+                    <div><strong>Предмет:</strong> @ItemTitle(offer.Offer)</div>
+                    <div><strong>Цена:</strong> @FormatPrice(offer.Offer) · <strong>Комиссия:</strong> @FormatFee(offer.Offer) золота</div>
+                    <div><strong>Продавец:</strong> @(offer.Offer.Seller ?? "не указан")</div>
+                    <div><strong>Профиль:</strong> @decision.ProfileName</div>
+                    <div><strong>Лига:</strong> @offer.Offer.LeagueId.Value</div>
+                </div>
+                <ul class="confirm-list">
+                    <li>Нужен отдельный профиль Edge с ручным входом под тем же аккаунтом, что запущен в игре.</li>
+                    <li>При ответе <code>in demand</code> сохраняется метка и отправляется один автоматический <code>continue</code>.</li>
+                    <li>Если результат запроса неоднозначен, он останется <code>Unknown</code>; автоматического повтора не будет.</li>
+                    <li>На витрине будут проверены <code>MERCHANT</code>, фиолетовая подсветка, предмет, цена, валюта и комиссия.</li>
+                </ul>
+                <label class="checkbox-line">
+                    <input type="checkbox" @bind="_allowReadOnlyHover" />
+                    <span>
+                        Разрешить одно наведение указателя на подсвеченный предмет для чтения подсказки.
+                        Это не клик и не покупка; без наведения часть полей может быть не видна.
+                    </span>
+                </label>
+                <div class="button-row">
+                    <button type="button" class="btn btn-primary" disabled="@_travelBusy" @onclick="ConfirmTravelAsync">
+                        @(_travelBusy ? "Создание…" : "Подтвердить переход")
+                    </button>
+                    <button type="button" class="btn btn-ghost" disabled="@_travelBusy" @onclick="CancelTravel">
+                        Отмена
+                    </button>
+                </div>
+            </section>
+        </div>
+    }
+
+    <section class="panel">
+        <div class="section-head">
+            <div>
+                <h2>Профиль Edge для перехода</h2>
+                <p class="section-copy">
+                    Отдельный управляемый профиль, не основной Edge. Cookies остаются внутри профиля;
+                    приложение не читает и не выгружает их. Вход, 2FA и проверку сайта проходит пользователь.
+                </p>
+            </div>
+            <span class="badge @(_browserState == BrowserSessionState.SignedIn ? "badge-dry" : "badge-muted")">
+                @BrowserStateText(_browserState)
+            </span>
+        </div>
+        <div class="button-row">
+            <button type="button" class="btn btn-primary" disabled="@_browserBusy" @onclick="OpenBrowserProfileAsync">
+                @(_browserBusy ? "Открытие…" : "Открыть профиль Edge для входа")
+            </button>
+            @if (HasActiveTravel)
+            {
+                <button type="button" class="btn btn-danger" @onclick="StopTravelAsync">Остановить текущее действие</button>
+            }
+        </div>
+        <p class="hint">
+            Для этапа 1.2 используется установленный Edge; Chrome ставить не нужно.
+            Игра должна быть запущена под тем же аккаунтом в нужной лиге.
+        </p>
+    </section>
 
     <section class="panel">
         <div class="section-head">
@@ -268,6 +353,20 @@
                                             }
                                         </div>
                                     }
+                                    @if (decision.Outcome == DryRunOutcome.WouldPass)
+                                    {
+                                        <div class="decision-actions">
+                                            <button type="button" class="btn btn-small btn-primary"
+                                                    disabled="@HasActiveTravel"
+                                                    @onclick="() => RequestTravel(item, decision)">
+                                                Проверить переход…
+                                            </button>
+                                            @if (HasActiveTravel)
+                                            {
+                                                <span class="hint">По аккаунту уже выполняется проверка.</span>
+                                            }
+                                        </div>
+                                    }
                                 </div>
                             }
                         </div>
@@ -277,8 +376,82 @@
         }
     </section>
 
+    <section class="panel">
+        <div class="section-head">
+            <div>
+                <h2>Проверка перехода</h2>
+                <p class="section-copy">
+                    Журнал действий для конкретного аккаунта. Запуск только по явному выбору лота;
+                    покупка и платёжные действия в этап 1.2 не входят.
+                </p>
+            </div>
+            <span class="count-pill">@_travelActions.Count</span>
+        </div>
+
+        @if (_travelActions.Count == 0)
+        {
+            <div class="empty-state">
+                Проверок перехода ещё не было. У лота с решением «проходит dry-run» нажмите «Проверить переход…».
+            </div>
+        }
+        else
+        {
+            <div class="travel-list">
+                @foreach (var action in _travelActions)
+                {
+                    <article class="travel-card">
+                        <div class="travel-head">
+                            <div>
+                                <div class="travel-title">@action.ExpectedOffer.DisplayName</div>
+                                <div class="travel-subtitle">
+                                    @action.ExpectedOffer.BaseType · @action.ExpectedOffer.Price
+                                    · комиссия @action.ExpectedOffer.GoldFee.Value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) золота
+                                </div>
+                            </div>
+                            <span class="badge @(action.Status == TravelActionStatus.Verified ? "badge-dry" : action.Status is TravelActionStatus.Stopped or TravelActionStatus.Unknown ? "badge-muted" : "")">
+                                @TravelStatusText(action.Status)
+                            </span>
+                        </div>
+                        <div class="travel-meta">
+                            <span>Создано: @FormatTime(action.CreatedAtUtc)</span>
+                            @if (action.InitialAttemptStartedAtUtc is not null)
+                            {
+                                <span>Первая попытка: @FormatTime(action.InitialAttemptStartedAtUtc)</span>
+                            }
+                            @if (action.InDemandObservedAtUtc is not null)
+                            {
+                                <span class="travel-demand">in demand: @FormatTime(action.InDemandObservedAtUtc)</span>
+                            }
+                            @if (action.TeleportAcceptedAtUtc is not null)
+                            {
+                                <span>Телепорт принят: @FormatTime(action.TeleportAcceptedAtUtc)</span>
+                            }
+                            @if (action.Status is TravelActionStatus.Stopped or TravelActionStatus.Unknown)
+                            {
+                                <span>Причина: @TravelStopText(action.StopCode)</span>
+                            }
+                            <span>Профиль Edge: @BrowserStateText(_browserState)</span>
+                        </div>
+                        @if (action.AllowReadOnlyHover)
+                        {
+                            <div class="travel-note">Для этого действия было разрешено однократное наведение без клика.</div>
+                        }
+                        @if (action.Status == TravelActionStatus.Verified)
+                        {
+                            <div class="travel-note travel-ok">Витрина совпала с ожидаемым лотом. Покупка не выполнялась.</div>
+                        }
+                        @if (action.Status == TravelActionStatus.Unknown)
+                        {
+                            <div class="travel-note travel-bad">Результат запроса неизвестен. Автоматический повтор запрещён.</div>
+                        }
+                    </article>
+                }
+            </div>
+        }
+    </section>
+
     <footer class="footer">
         <span>Панель слушает только loopback-интерфейс этой машины.</span>
-        <span>Этап 1.0–1.1 не содержит игровых действий, переходов в хайдаут и оплаты.</span>
+        <span>Этап 1.2: переход и проверка витрины. Покупка, оплата и списание валюты не выполняются.</span>
     </footer>
 </div>

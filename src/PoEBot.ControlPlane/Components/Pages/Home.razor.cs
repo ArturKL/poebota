@@ -14,6 +14,7 @@ public partial class Home : ComponentBase, IDisposable
     private CancellationTokenSource? _refreshCts;
     private IReadOnlyList<SearchProfileListItem> _profiles = [];
     private IReadOnlyList<FeedOffer> _feed = [];
+    private IReadOnlyList<TravelAction> _travelActions = [];
     private bool _disposed;
     private bool _saving;
     private string? _loadError;
@@ -27,6 +28,15 @@ public partial class Home : ComponentBase, IDisposable
     private int _pollIntervalSeconds = 15;
     private SearchProfileId? _editingProfileId;
     private SearchProfileId? _pendingDeleteId;
+    private FeedOffer? _pendingTravelOffer;
+    private FeedProfileDecision? _pendingTravelDecision;
+    private bool _allowReadOnlyHover;
+    private bool _travelBusy;
+    private bool _browserBusy;
+    private string? _travelError;
+    private string? _travelMessage;
+    private BrowserSessionState _browserState = BrowserSessionState.NotRunning;
+    private DateTimeOffset _nextBrowserPollAtUtc = DateTimeOffset.MinValue;
 
     [Inject]
     public SearchProfileService Profiles { get; set; } = default!;
@@ -36,6 +46,15 @@ public partial class Home : ComponentBase, IDisposable
 
     [Inject]
     public PollingWorker Worker { get; set; } = default!;
+
+    [Inject]
+    public TravelActionService TravelActions { get; set; } = default!;
+
+    [Inject]
+    public ITravelBrowserSession BrowserSession { get; set; } = default!;
+
+    [Inject]
+    public TravelWorker TravelWorker { get; set; } = default!;
 
     protected override async Task OnInitializedAsync()
     {
@@ -68,6 +87,23 @@ public partial class Home : ComponentBase, IDisposable
         {
             _profiles = await Profiles.ListAsync(LocalIdentity.LocalUserId, CancellationToken.None);
             _feed = await Feed.GetFeedAsync(LocalIdentity.LocalUserId, 100, CancellationToken.None);
+            _travelActions = await TravelActions.ListRecentAsync(LocalIdentity.LocalUserId, 25, CancellationToken.None);
+            if (!_travelActions.Any(action => action.IsActive) &&
+                DateTimeOffset.UtcNow >= _nextBrowserPollAtUtc)
+            {
+                _nextBrowserPollAtUtc = DateTimeOffset.UtcNow.AddSeconds(2);
+                try
+                {
+                    _browserState = await BrowserSession.GetStateAsync(
+                        LocalIdentity.LocalGameAccountId,
+                        CancellationToken.None);
+                }
+                catch (Exception)
+                {
+                    _browserState = BrowserSessionState.Unavailable;
+                }
+            }
+
             _loadError = null;
         }
         catch (Exception)
@@ -158,6 +194,215 @@ public partial class Home : ComponentBase, IDisposable
             : $"Профиль «{result.Profile.Name}» выключен; baseline и история сохранены.";
         await ReloadAsync();
     }
+
+    private bool HasActiveTravel => _travelActions.Any(action => action.IsActive);
+
+    private void RequestTravel(FeedOffer offer, FeedProfileDecision decision)
+    {
+        _travelError = null;
+        _travelMessage = null;
+        if (HasActiveTravel)
+        {
+            _travelError = "По аккаунту уже есть активное действие. Дождитесь его завершения или остановите.";
+            return;
+        }
+
+        _pendingTravelOffer = offer;
+        _pendingTravelDecision = decision;
+        _allowReadOnlyHover = false;
+    }
+
+    private void CancelTravel()
+    {
+        _pendingTravelOffer = null;
+        _pendingTravelDecision = null;
+        _allowReadOnlyHover = false;
+    }
+
+    private async Task ConfirmTravelAsync()
+    {
+        if (_travelBusy || _pendingTravelOffer is null || _pendingTravelDecision is null)
+        {
+            return;
+        }
+
+        _travelBusy = true;
+        _travelError = null;
+        _travelMessage = null;
+        try
+        {
+            var result = await TravelActions.CreateAsync(
+                LocalIdentity.LocalUserId,
+                LocalIdentity.LocalGameAccountId,
+                new CreateTravelActionCommand(
+                    _pendingTravelOffer.Id,
+                    _pendingTravelDecision.SearchProfileId,
+                    _pendingTravelDecision.DecisionId,
+                    _allowReadOnlyHover),
+                CancellationToken.None);
+            if (!result.IsSuccess)
+            {
+                _travelError = DescribeTravelCreateError(result.Error);
+                return;
+            }
+
+            _travelMessage = "Проверка перехода поставлена в очередь. Покупка в этом действии не выполняется.";
+            CancelTravel();
+            await ReloadAsync();
+        }
+        catch (Exception)
+        {
+            _travelError = "Не удалось создать действие перехода. Проверьте логи приложения.";
+        }
+        finally
+        {
+            _travelBusy = false;
+        }
+    }
+
+    private async Task OpenBrowserProfileAsync()
+    {
+        if (_browserBusy)
+        {
+            return;
+        }
+
+        _browserBusy = true;
+        _travelError = null;
+        _travelMessage = null;
+        try
+        {
+            _browserState = await BrowserSession.OpenAsync(
+                LocalIdentity.LocalGameAccountId,
+                CancellationToken.None);
+            _nextBrowserPollAtUtc = DateTimeOffset.UtcNow.AddSeconds(2);
+            _travelMessage = _browserState switch
+            {
+                BrowserSessionState.LoginRequired =>
+                    "Открыт отдельный профиль Edge. Войдите в него вручную под аккаунтом игры; после входа повторите проверку.",
+                BrowserSessionState.ChallengeRequired =>
+                    "Сайт требует проверку в открытом профиле Edge. Пройдите её вручную, затем повторите проверку.",
+                BrowserSessionState.SignedIn =>
+                    "Профиль Edge открыт, вход выполнен. Можно запускать проверку перехода.",
+                _ => "Профиль Edge не удалось открыть. Проверьте, что он не занят другим процессом.",
+            };
+            await ReloadAsync();
+        }
+        catch (Exception)
+        {
+            _browserState = BrowserSessionState.Unavailable;
+            _travelError = "Не удалось открыть отдельный профиль Edge. Подробности — в локальных логах.";
+        }
+        finally
+        {
+            _browserBusy = false;
+        }
+    }
+
+    private async Task StopTravelAsync()
+    {
+        _travelError = null;
+        _travelMessage = TravelWorker.RequestStop()
+            ? "Запрошена остановка текущего действия. Если запрос уже отправлен, его результат может остаться неопределённым."
+            : "Сейчас нет выполняемого действия для остановки.";
+        await ReloadAsync();
+    }
+
+    private static string DescribeTravelCreateError(TravelActionCreateError? error) =>
+        error switch
+        {
+            TravelActionCreateError.OfferNotFound => "Лот не найден в локальной ленте.",
+            TravelActionCreateError.ProfileNotFound => "Профиль поиска не найден.",
+            TravelActionCreateError.ProfileAccountMismatch => "Профиль относится к другому игровому аккаунту.",
+            TravelActionCreateError.DecisionNotFound => "Решение dry-run для этого лота не найдено.",
+            TravelActionCreateError.DecisionIsNotWouldPass => "Лот не прошёл dry-run; проверка перехода запрещена.",
+            TravelActionCreateError.MissingExecutionData => "В лоте нет обязательных цены, комиссии или названия предмета.",
+            TravelActionCreateError.UnsupportedSource => "Для перехода поддерживается только новый домен pathofexile2.com.",
+            TravelActionCreateError.ActiveActionExists => "По аккаунту уже есть активное действие.",
+            _ => "Некорректный выбор лота для проверки перехода.",
+        };
+
+    private static string TravelStatusText(TravelActionStatus status) =>
+        status switch
+        {
+            TravelActionStatus.Pending => "В очереди",
+            TravelActionStatus.Preparing => "Подготовка",
+            TravelActionStatus.InitialRequestInFlight => "Отправка запроса",
+            TravelActionStatus.InDemand => "In demand",
+            TravelActionStatus.ContinueRequestInFlight => "Отправка continue",
+            TravelActionStatus.TeleportAccepted => "Переход принят",
+            TravelActionStatus.Verifying => "Проверка витрины",
+            TravelActionStatus.Verified => "Витрина проверена",
+            TravelActionStatus.Stopped => "Остановлено",
+            TravelActionStatus.Unknown => "Результат неизвестен",
+            _ => status.ToString(),
+        };
+
+    private static string TravelStatusClass(TravelAction action) =>
+        action.Status switch
+        {
+            TravelActionStatus.Verified => "status-ok",
+            TravelActionStatus.Stopped or TravelActionStatus.Unknown => "status-error",
+            TravelActionStatus.InDemand => "status-warning",
+            _ => action.IsActive ? "status-waiting" : "",
+        };
+
+    private static string TravelStopText(TravelStopCode code) =>
+        code switch
+        {
+            TravelStopCode.None => "—",
+            TravelStopCode.InvalidSelection => "некорректный выбор",
+            TravelStopCode.ActiveActionExists => "уже есть активное действие",
+            TravelStopCode.SessionUnavailable => "сессия сайта недоступна",
+            TravelStopCode.LoginRequired => "требуется вход в профиль Edge",
+            TravelStopCode.ChallengeRequired => "требуется ручная проверка сайта",
+            TravelStopCode.AccountMismatch => "аккаунт сайта не совпал с игрой",
+            TravelStopCode.BrowserUnavailable => "браузерный профиль недоступен",
+            TravelStopCode.ProfileLocked => "профиль Edge уже занят",
+            TravelStopCode.OfferMissing => "лот не найден в свежей выдаче",
+            TravelStopCode.OfferChanged => "лот изменился или исчез",
+            TravelStopCode.CurrencyMismatch => "валюта не совпала",
+            TravelStopCode.PriceMismatch => "цена не совпала",
+            TravelStopCode.FeeMismatch => "комиссия не совпала",
+            TravelStopCode.TokenMissing => "сайт не выдал hideout_token",
+            TravelStopCode.TokenExpired => "hideout_token истёк",
+            TravelStopCode.TokenInvalid => "hideout_token некорректен",
+            TravelStopCode.RateLimited => "лимит запросов сайта",
+            TravelStopCode.ServerRejected => "сайт отклонил запрос",
+            TravelStopCode.InDemandAgain => "in demand повторился после continue",
+            TravelStopCode.ContinueRejected => "continue отклонён",
+            TravelStopCode.GameUnavailable => "игра недоступна",
+            TravelStopCode.GameWindowNotForeground => "окно игры не в фокусе",
+            TravelStopCode.FocusLost => "фокус потерян",
+            TravelStopCode.DesktopUnavailable => "нет интерактивного рабочего стола",
+            TravelStopCode.CalibrationMissing => "нет калибровки",
+            TravelStopCode.UnsupportedDisplay => "неподдерживаемое разрешение или язык",
+            TravelStopCode.ScreenUnknown => "неизвестный экран игры",
+            TravelStopCode.MerchantNotDetected => "окно MERCHANT не найдено",
+            TravelStopCode.HighlightMissing => "фиолетовая подсветка не найдена",
+            TravelStopCode.ItemUnreadable => "предмет не прочитан",
+            TravelStopCode.ItemMismatch => "предмет не совпал",
+            TravelStopCode.PriceUnreadable => "цена не прочитана",
+            TravelStopCode.CurrencyUnreadable => "валюта не прочитана",
+            TravelStopCode.FeeUnreadable => "комиссия не прочитана",
+            TravelStopCode.VerificationUnavailable => "для сверки нужно разрешённое наведение",
+            TravelStopCode.OperationTimedOut => "таймаут ожидания",
+            TravelStopCode.ProtocolError => "неожиданный ответ или ошибка протокола",
+            TravelStopCode.Interrupted => "действие прервано",
+            TravelStopCode.OperatorStopped => "остановлено пользователем",
+            _ => code.ToString(),
+        };
+
+    private static string BrowserStateText(BrowserSessionState state) =>
+        state switch
+        {
+            BrowserSessionState.SignedIn => "вход выполнен",
+            BrowserSessionState.LoginRequired => "требуется ручной вход",
+            BrowserSessionState.ChallengeRequired => "требуется проверка сайта",
+            BrowserSessionState.NotRunning => "профиль не запущен",
+            BrowserSessionState.ProfileLocked => "профиль уже занят",
+            _ => "недоступен",
+        };
 
     private void RequestSync(SearchProfile profile)
     {

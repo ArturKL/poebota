@@ -10,6 +10,8 @@
     <ProjectReference Include="..\PoEBot.Domain\PoEBot.Domain.csproj" />
     <ProjectReference Include="..\PoEBot.Infrastructure\PoEBot.Infrastructure.csproj" />
     <ProjectReference Include="..\PoEBot.Trade.Http\PoEBot.Trade.Http.csproj" />
+    <ProjectReference Include="..\PoEBot.Trade.Browser\PoEBot.Trade.Browser.csproj" />
+    <ProjectReference Include="..\PoEBot.Game.Windows\PoEBot.Game.Windows.csproj" />
   </ItemGroup>
 
   <ItemGroup>

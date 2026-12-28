@@ -1,6 +1,8 @@
 using PoEBot.Application.Services;
 using PoEBot.Domain;
+using PoEBot.Game.Windows;
 using PoEBot.Infrastructure.Persistence;
+using PoEBot.Trade.Browser;
 using PoEBot.Trade.Http;
 
 namespace PoEBot.Architecture.Tests;
@@ -67,6 +69,34 @@ public sealed class ArchitectureTests
         AssertNoPrefix(references, "Microsoft.EntityFrameworkCore");
         AssertNoPrefix(references, "Microsoft.AspNetCore");
         AssertNoPrefix(references, "Playwright");
+    }
+
+    [Fact]
+    public void Trade_Browser_Adapter_Does_Not_Reference_Storage_Or_Ui()
+    {
+        var references = typeof(EdgeTravelBrowser).Assembly.GetReferencedAssemblies()
+            .Select(assembly => assembly.Name ?? string.Empty)
+            .ToArray();
+
+        AssertDoesNotReference(references, "PoEBot.Infrastructure");
+        AssertDoesNotReference(references, "PoEBot.ControlPlane");
+        AssertNoPrefix(references, "Microsoft.EntityFrameworkCore");
+        AssertNoPrefix(references, "Microsoft.AspNetCore");
+    }
+
+    [Fact]
+    public void Game_Adapter_Does_Not_Reference_Storage_Ui_Or_Browser_Adapter()
+    {
+        var references = typeof(WindowsGameScreenReader).Assembly.GetReferencedAssemblies()
+            .Select(assembly => assembly.Name ?? string.Empty)
+            .ToArray();
+
+        AssertDoesNotReference(references, "PoEBot.Infrastructure");
+        AssertDoesNotReference(references, "PoEBot.ControlPlane");
+        AssertDoesNotReference(references, "PoEBot.Trade.Browser");
+        AssertDoesNotReference(references, "PoEBot.Trade.Http");
+        AssertNoPrefix(references, "Microsoft.AspNetCore");
+        AssertNoPrefix(references, "Microsoft.Playwright");
     }
 
     private static void AssertDoesNotReference(IEnumerable<string> references, string forbidden)

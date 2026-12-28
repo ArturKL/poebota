@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PoEBot.Application\PoEBot.Application.csproj" />
+    <ProjectReference Include="..\PoEBot.Domain\PoEBot.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Common" />
+    <PackageReference Include="Tesseract" />
+    <PackageReference Include="Tesseract.Data.English" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\currency-catalog.json" />
+  </ItemGroup>
+
+</Project>

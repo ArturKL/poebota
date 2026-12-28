@@ -109,11 +109,11 @@ public sealed record TravelExpectation
         SourceId = sourceId;
         LeagueId = leagueId;
         ListingId = listingId;
-        ItemName = TravelText.NormalizeOptional(itemName);
-        BaseType = TravelText.NormalizeOptional(baseType);
+        ItemName = TravelText.CleanOptional(itemName);
+        BaseType = TravelText.CleanOptional(baseType);
         Price = price;
         GoldFee = goldFee;
-        Seller = TravelText.NormalizeOptional(seller);
+        Seller = TravelText.CleanOptional(seller);
         IndexedAt = indexedAt;
     }
 
@@ -431,6 +431,11 @@ public static class TravelText
 
     public static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : Normalize(value);
+
+    public static string? CleanOptional(string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? null
+            : string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Trim();
 
     public static bool AreEqual(string? left, string? right) =>
         string.Equals(NormalizeOptional(left), NormalizeOptional(right), StringComparison.Ordinal);

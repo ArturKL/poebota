@@ -5,7 +5,9 @@ using PoEBot.Application.Ports;
 using PoEBot.Application.Services;
 using PoEBot.ControlPlane.Components;
 using PoEBot.ControlPlane.Services;
+using PoEBot.Game.Windows;
 using PoEBot.Infrastructure.Persistence;
+using PoEBot.Trade.Browser;
 using PoEBot.Trade.Http;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -72,6 +74,35 @@ builder.Services.AddScoped<FeedQueryService>();
 builder.Services.AddScoped<PollingCoordinator>();
 builder.Services.AddSingleton<PollingWorker>();
 builder.Services.AddHostedService(services => services.GetRequiredService<PollingWorker>());
+
+var browserOptions = builder.Configuration.GetSection("Travel:Browser").Get<EdgeTravelBrowserOptions>()
+    ?? new EdgeTravelBrowserOptions();
+if (string.IsNullOrWhiteSpace(browserOptions.ProfileRoot))
+{
+    browserOptions.ProfileRoot = Path.Combine(dataDirectory, "browser-profiles");
+}
+
+var gameOptions = builder.Configuration.GetSection("Travel:Game").Get<WindowsGameOptions>()
+    ?? new WindowsGameOptions();
+if (string.IsNullOrWhiteSpace(gameOptions.DiagnosticsDirectory))
+{
+    gameOptions.DiagnosticsDirectory = Path.Combine(dataDirectory, "travel-diagnostics");
+}
+
+var travelOptions = builder.Configuration.GetSection("Travel:Execution").Get<TravelExecutionOptions>()
+    ?? new TravelExecutionOptions();
+builder.Services.AddSingleton(browserOptions);
+builder.Services.AddSingleton(gameOptions);
+builder.Services.AddSingleton(travelOptions);
+builder.Services.AddSingleton<EdgeTravelBrowser>();
+builder.Services.AddSingleton<ITravelBrowserSession>(services => services.GetRequiredService<EdgeTravelBrowser>());
+builder.Services.AddSingleton<ITravelRequestExecutor>(services => services.GetRequiredService<EdgeTravelBrowser>());
+builder.Services.AddSingleton<IGameScreenReader, WindowsGameScreenReader>();
+builder.Services.AddScoped<ITravelActionStore, SqliteTravelActionStore>();
+builder.Services.AddScoped<TravelActionService>();
+builder.Services.AddScoped<TravelActionProcessor>();
+builder.Services.AddSingleton<TravelWorker>();
+builder.Services.AddHostedService(services => services.GetRequiredService<TravelWorker>());
 
 var app = builder.Build();
 

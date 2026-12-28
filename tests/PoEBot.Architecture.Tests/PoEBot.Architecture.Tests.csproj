@@ -13,6 +13,8 @@
     <ProjectReference Include="..\..\src\PoEBot.Application\PoEBot.Application.csproj" />
     <ProjectReference Include="..\..\src\PoEBot.Infrastructure\PoEBot.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\PoEBot.Trade.Http\PoEBot.Trade.Http.csproj" />
+    <ProjectReference Include="..\..\src\PoEBot.Trade.Browser\PoEBot.Trade.Browser.csproj" />
+    <ProjectReference Include="..\..\src\PoEBot.Game.Windows\PoEBot.Game.Windows.csproj" />
     <ProjectReference Include="..\..\src\PoEBot.ControlPlane\PoEBot.ControlPlane.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
