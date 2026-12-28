@@ -17,7 +17,7 @@ public sealed class PollingWorker : BackgroundService
     private readonly Channel<SearchProfileId> _manualQueue = Channel.CreateUnbounded<SearchProfileId>();
     private readonly object _statusGate = new();
 
-    private bool _autoPollingEnabled = true;
+    private bool _autoPollingEnabled = false;
     private DateTimeOffset? _lastLoopAtUtc;
     private SearchProfileId? _activeProfileId;
 
