@@ -87,6 +87,14 @@ public enum BrowserSessionState
     Unavailable,
 }
 
+public enum ManualBrowserLaunchResult
+{
+    Started,
+    ChromeNotFound,
+    ProfileRootNotConfigured,
+    Failed,
+}
+
 public enum TravelActionCreateError
 {
     InvalidSelection,

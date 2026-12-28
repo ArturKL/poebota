@@ -129,9 +129,31 @@
                 @BrowserStateText(_browserState)
             </span>
         </div>
+        <div class="login-guide" role="note">
+            <strong>Сначала войдите в обычном Chrome без DevTools</strong>
+            <ol>
+                <li>Закройте все окна Chrome с этим управляемым профилем.</li>
+                <li>
+                    Нажмите <strong>«Открыть Chrome без DevTools для входа»</strong> и вручную пройдите
+                    Cloudflare и войдите в аккаунт игры.
+                </li>
+                <li>Полностью закройте окно Chrome без DevTools.</li>
+                <li>
+                    Нажмите <strong>«Открыть профиль Chrome с DevTools»</strong> — приложение откроет
+                    тот же профиль через Playwright. Окно с DevTools не предназначено для прохождения Cloudflare.
+                </li>
+            </ol>
+        </div>
         <div class="button-row">
-            <button type="button" class="btn btn-primary" disabled="@_browserBusy" @onclick="OpenBrowserProfileAsync">
-                @(_browserBusy ? "Открытие…" : "Открыть профиль Chrome для входа")
+            <button type="button" class="btn btn-primary"
+                    disabled="@(_manualLoginBusy || _browserBusy || IsDevToolsBrowserOpen)"
+                    @onclick="OpenManualLoginChromeAsync">
+                @(_manualLoginBusy ? "Открытие…" : "Открыть Chrome без DevTools для входа")
+            </button>
+            <button type="button" class="btn"
+                    disabled="@(_browserBusy || _manualLoginBusy)"
+                    @onclick="OpenBrowserProfileAsync">
+                @(_browserBusy ? "Открытие…" : "Открыть профиль Chrome с DevTools")
             </button>
             @if (HasActiveTravel)
             {

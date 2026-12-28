@@ -274,6 +274,31 @@ input:focus-visible {
     margin-top: 10px;
 }
 
+.login-guide {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border: 1px solid rgba(224, 170, 94, 0.32);
+    border-radius: 10px;
+    background: var(--amber-bg);
+    color: var(--text);
+    font-size: 0.86rem;
+}
+
+.login-guide strong {
+    color: var(--gold-strong);
+}
+
+.login-guide ol {
+    display: grid;
+    gap: 5px;
+    margin: 8px 0 0;
+    padding-left: 20px;
+}
+
+.login-guide + .button-row {
+    margin-top: 12px;
+}
+
 .alert {
     margin-top: 18px;
     padding: 11px 14px;

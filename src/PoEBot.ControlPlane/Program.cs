@@ -102,6 +102,7 @@ builder.Services.AddSingleton(travelOptions);
 builder.Services.AddSingleton<ChromeTravelBrowser>();
 builder.Services.AddSingleton<ITravelBrowserSession>(services => services.GetRequiredService<ChromeTravelBrowser>());
 builder.Services.AddSingleton<ITravelRequestExecutor>(services => services.GetRequiredService<ChromeTravelBrowser>());
+builder.Services.AddSingleton<ITravelBrowserManualLauncher, ChromeManualBrowserLauncher>();
 builder.Services.AddSingleton<IGameScreenReader, WindowsGameScreenReader>();
 builder.Services.AddScoped<ITravelActionStore, SqliteTravelActionStore>();
 builder.Services.AddScoped<TravelActionService>();

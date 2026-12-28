@@ -33,6 +33,7 @@ public partial class Home : ComponentBase, IDisposable
     private bool _allowReadOnlyHover;
     private bool _travelBusy;
     private bool _browserBusy;
+    private bool _manualLoginBusy;
     private string? _travelError;
     private string? _travelMessage;
     private BrowserSessionState _browserState = BrowserSessionState.NotRunning;
@@ -54,7 +55,15 @@ public partial class Home : ComponentBase, IDisposable
     public ITravelBrowserSession BrowserSession { get; set; } = default!;
 
     [Inject]
+    public ITravelBrowserManualLauncher ManualBrowserLauncher { get; set; } = default!;
+
+    [Inject]
     public TravelWorker TravelWorker { get; set; } = default!;
+
+    private bool IsDevToolsBrowserOpen =>
+        _browserState is BrowserSessionState.SignedIn
+            or BrowserSessionState.LoginRequired
+            or BrowserSessionState.ChallengeRequired;
 
     protected override async Task OnInitializedAsync()
     {
@@ -260,6 +269,49 @@ public partial class Home : ComponentBase, IDisposable
         }
     }
 
+    private async Task OpenManualLoginChromeAsync()
+    {
+        if (_manualLoginBusy || _browserBusy)
+        {
+            return;
+        }
+
+        _manualLoginBusy = true;
+        _travelError = null;
+        _travelMessage = null;
+        try
+        {
+            var result = await ManualBrowserLauncher.OpenWithoutDevToolsAsync(
+                LocalIdentity.LocalGameAccountId,
+                CancellationToken.None);
+            switch (result)
+            {
+                case ManualBrowserLaunchResult.Started:
+                    _travelMessage =
+                        "Chrome открыт без DevTools. Пройдите Cloudflare и войдите вручную. Затем полностью закройте окно Chrome и нажмите «Открыть профиль Chrome с DevTools».";
+                    break;
+                case ManualBrowserLaunchResult.ChromeNotFound:
+                    _travelError =
+                        "Chrome не найден. Установите Google Chrome или укажите путь в Travel:Browser:ChromeExecutablePath.";
+                    break;
+                case ManualBrowserLaunchResult.ProfileRootNotConfigured:
+                    _travelError = "Не настроен каталог управляемого профиля Chrome.";
+                    break;
+                default:
+                    _travelError = "Не удалось открыть Chrome без DevTools. Подробности — в локальных логах.";
+                    break;
+            }
+        }
+        catch (Exception)
+        {
+            _travelError = "Не удалось открыть Chrome без DevTools. Подробности — в локальных логах.";
+        }
+        finally
+        {
+            _manualLoginBusy = false;
+        }
+    }
+
     private async Task OpenBrowserProfileAsync()
     {
         if (_browserBusy)
@@ -279,14 +331,14 @@ public partial class Home : ComponentBase, IDisposable
             _travelMessage = _browserState switch
             {
                 BrowserSessionState.LoginRequired =>
-                    "Открыт отдельный профиль Chrome. Войдите в него вручную под аккаунтом игры; после входа повторите проверку.",
+                    "Профиль Chrome с DevTools открыт, но вход не найден. Закройте это окно, нажмите «Открыть Chrome без DevTools для входа», войдите вручную, полностью закройте окно и повторите запуск с DevTools.",
                 BrowserSessionState.ChallengeRequired =>
-                    "Сайт требует проверку в открытом профиле Chrome. Пройдите её вручную, затем повторите проверку.",
+                    "Cloudflare требует проверку. Закройте окно с DevTools, нажмите «Открыть Chrome без DevTools для входа», пройдите проверку и войдите вручную, затем закройте окно и повторите запуск с DevTools.",
                 BrowserSessionState.SignedIn =>
-                    "Профиль Chrome открыт, вход выполнен. Можно запускать проверку перехода.",
+                    "Профиль Chrome с DevTools открыт, вход выполнен. Можно запускать проверку перехода.",
                 BrowserSessionState.ProfileLocked =>
-                    "Профиль Chrome уже открыт другим процессом. Закройте все окна Chrome с этим профилем и повторите.",
-                _ => "Профиль Chrome не удалось открыть. Подробности — в локальных логах.",
+                    "Профиль Chrome уже открыт другим процессом. Если открыт Chrome без DevTools, полностью закройте его окна и повторите запуск с DevTools.",
+                _ => "Профиль Chrome с DevTools не удалось открыть. Если открыт Chrome без DevTools с этим профилем, закройте все его окна; подробности — в локальных логах.",
             };
             await ReloadAsync();
         }

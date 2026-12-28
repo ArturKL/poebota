@@ -46,6 +46,13 @@ public interface ITravelBrowserSession
         CancellationToken cancellationToken);
 }
 
+public interface ITravelBrowserManualLauncher
+{
+    Task<ManualBrowserLaunchResult> OpenWithoutDevToolsAsync(
+        GameAccountId accountId,
+        CancellationToken cancellationToken);
+}
+
 public interface ITravelRequestExecutor
 {
     Task<TravelPreparationResult> PrepareAsync(
