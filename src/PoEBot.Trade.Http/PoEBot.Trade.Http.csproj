@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>PoEBot.Trade.Http</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PoEBot.Application\PoEBot.Application.csproj" />
+    <ProjectReference Include="..\PoEBot.Domain\PoEBot.Domain.csproj" />
+  </ItemGroup>
+
+</Project>
