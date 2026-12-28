@@ -9,6 +9,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="Fixtures\primary-test-search.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\PoEBot.Trade.Http\PoEBot.Trade.Http.csproj" />
     <ProjectReference Include="..\..\src\PoEBot.Application\PoEBot.Application.csproj" />
     <ProjectReference Include="..\..\src\PoEBot.Domain\PoEBot.Domain.csproj" />

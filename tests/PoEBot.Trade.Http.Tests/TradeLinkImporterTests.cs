@@ -98,4 +98,30 @@ public sealed class TradeLinkImporterTests
 
         Assert.Equal(TradeLinkImportError.QueryTooLarge, result.Error);
     }
+
+    [Fact]
+    public void Imports_Primary_Test_Search_Fixture()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "primary-test-search.txt");
+        var url = File.ReadAllText(path).Trim();
+
+        var result = new TradeLinkImporter(TestData.Options()).Import(url);
+
+        Assert.True(result.IsSuccess);
+        var link = Assert.IsType<ImportedTradeLink>(result.Link);
+        Assert.Equal("pathofexile2", link.SourceId.Value);
+        Assert.Equal("Conquerors of Wraeclast", link.LeagueId.Value);
+        Assert.True(link.IsInstantBuyoutOnly);
+
+        using var document = JsonDocument.Parse(link.QueryJson);
+        var filters = document.RootElement.GetProperty("filters");
+        var typeFilters = filters.GetProperty("type_filters").GetProperty("filters");
+        Assert.Equal("currency", typeFilters.GetProperty("category").GetProperty("option").GetString());
+        Assert.Equal("nonunique", typeFilters.GetProperty("rarity").GetProperty("option").GetString());
+        var tradeFilters = filters.GetProperty("trade_filters").GetProperty("filters");
+        Assert.Equal("chaos", tradeFilters.GetProperty("price").GetProperty("option").GetString());
+        Assert.Equal(5m, tradeFilters.GetProperty("price").GetProperty("max").GetDecimal());
+        Assert.Equal(10000m, tradeFilters.GetProperty("fee").GetProperty("max").GetDecimal());
+        Assert.Equal("1hour", tradeFilters.GetProperty("indexed").GetProperty("option").GetString());
+    }
 }
