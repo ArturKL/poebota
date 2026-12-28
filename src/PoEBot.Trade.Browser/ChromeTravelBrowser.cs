@@ -171,14 +171,6 @@ public sealed class ChromeTravelBrowser : ITravelBrowserSession, ITravelRequestE
         {
             return BrowserSessionState.ProfileLocked;
         }
-        catch (PlaywrightException exception) when (IsTargetClosed(exception))
-        {
-            _logger.LogWarning(
-                "Managed Chrome profile open failed with {ExceptionType}: {Message}",
-                exception.GetType().Name,
-                exception.Message);
-            return BrowserSessionState.ProfileLocked;
-        }
         catch (PlaywrightException exception)
         {
             _logger.LogWarning(
@@ -983,11 +975,6 @@ public sealed class ChromeTravelBrowser : ITravelBrowserSession, ITravelRequestE
         exception.Message.Contains("SingletonLock", StringComparison.OrdinalIgnoreCase) ||
         exception.Message.Contains("ProcessSingleton", StringComparison.OrdinalIgnoreCase) ||
         exception.Message.Contains("user data directory is already in use", StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsTargetClosed(PlaywrightException exception) =>
-        exception.Message.Contains(
-            "Target page, context or browser has been closed",
-            StringComparison.OrdinalIgnoreCase);
 
     private int TimeoutMs() => checked(Math.Max(1, _options.RequestTimeoutSeconds) * 1000);
 

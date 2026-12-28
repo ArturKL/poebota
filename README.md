@@ -93,6 +93,14 @@ dotnet PoEBot.ControlPlane.dll
 
 Опубликованную сборку нужно запускать из каталога публикации: ASP.NET ищет `appsettings.json` относительно текущего каталога.
 
+Дополнение на 2026-12-29: если файлы проекта имеют Windows-метку `Low Mandatory Level` (например, их создал низкоцелостный процесс), то запущенный из них `PoEBot.ControlPlane.exe` тоже получает Low integrity, и Chrome с включённым sandbox падает при открытии профиля (`TargetClosedException`, код `0x80000003`). Это не занятость профиля. Для сгенерированного каталога панели метку можно поднять до Medium командой:
+
+```powershell
+icacls "src\PoEBot.ControlPlane\bin" /setintegritylevel "(OI)(CI)M" /T /C /Q
+```
+
+Меняется только каталог сборки, не исходники. Sandbox Chrome при этом остаётся включённым. Подробности проверки — в [документе о Chrome](docs/plans/stage-1.2-chrome-browser.md).
+
 ## Структура решения
 
 | Проект | Назначение |
