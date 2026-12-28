@@ -79,3 +79,52 @@ public sealed class DryRunDecisionRecord
     public OfferListingRecord? OfferListing { get; set; }
     public SearchProfileRecord? SearchProfile { get; set; }
 }
+
+public sealed class TravelActionRecord
+{
+    public Guid Id { get; set; }
+    public Guid OwnerId { get; set; }
+    public Guid AccountId { get; set; }
+    public Guid OfferListingId { get; set; }
+    public Guid SearchProfileId { get; set; }
+    public Guid DecisionId { get; set; }
+    public string QueryJson { get; set; } = "{}";
+    public bool AllowReadOnlyHover { get; set; }
+
+    public string ExpectedSourceId { get; set; } = string.Empty;
+    public string ExpectedLeagueId { get; set; } = string.Empty;
+    public string ExpectedListingId { get; set; } = string.Empty;
+    public string? ExpectedItemName { get; set; }
+    public string? ExpectedBaseType { get; set; }
+    public decimal ExpectedPriceAmount { get; set; }
+    public string ExpectedPriceCurrency { get; set; } = string.Empty;
+    public long ExpectedGoldFee { get; set; }
+    public string? ExpectedSeller { get; set; }
+    public DateTimeOffset? ExpectedIndexedAtUtc { get; set; }
+
+    public TravelActionStatus Status { get; set; }
+    public TravelStopCode StopCode { get; set; }
+    public TravelTeleportSource TeleportAcceptedBy { get; set; }
+    public bool IsActive { get; set; }
+    public DateTimeOffset CreatedAtUtc { get; set; }
+    public DateTimeOffset? StartedAtUtc { get; set; }
+    public DateTimeOffset? CompletedAtUtc { get; set; }
+    public DateTimeOffset? InitialAttemptStartedAtUtc { get; set; }
+    public DateTimeOffset? InDemandObservedAtUtc { get; set; }
+    public DateTimeOffset? ContinueAttemptStartedAtUtc { get; set; }
+    public DateTimeOffset? TeleportAcceptedAtUtc { get; set; }
+    public int Version { get; set; }
+    public List<InDemandObservationRecord> Observations { get; set; } = [];
+}
+
+public sealed class InDemandObservationRecord
+{
+    public Guid Id { get; set; }
+    public Guid TravelActionId { get; set; }
+    public Guid OfferListingId { get; set; }
+    public Guid OwnerId { get; set; }
+    public Guid AccountId { get; set; }
+    public DateTimeOffset ObservedAtUtc { get; set; }
+    public InDemandObservationKind Kind { get; set; }
+    public TravelActionRecord? TravelAction { get; set; }
+}

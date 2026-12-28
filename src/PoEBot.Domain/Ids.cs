@@ -25,6 +25,16 @@ public readonly record struct DryRunDecisionId(Guid Value)
     public static DryRunDecisionId New() => new(Guid.NewGuid());
 }
 
+public readonly record struct TravelActionId(Guid Value)
+{
+    public static TravelActionId New() => new(Guid.NewGuid());
+}
+
+public readonly record struct InDemandObservationId(Guid Value)
+{
+    public static InDemandObservationId New() => new(Guid.NewGuid());
+}
+
 public readonly record struct SourceId
 {
     public string Value { get; }

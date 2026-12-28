@@ -6,6 +6,7 @@ namespace PoEBot.Application.Models;
 public sealed record SearchProfileListItem(SearchProfile Profile, PollingStateView State);
 
 public sealed record FeedProfileDecision(
+    DryRunDecisionId DecisionId,
     SearchProfileId SearchProfileId,
     string ProfileName,
     DryRunOutcome Outcome,
@@ -75,3 +76,103 @@ public sealed record PollingSyncSummary(
     int FailedFetches,
     string? Warning,
     string? Error);
+
+public enum BrowserSessionState
+{
+    NotRunning,
+    SignedIn,
+    LoginRequired,
+    ChallengeRequired,
+    ProfileLocked,
+    Unavailable,
+}
+
+public enum TravelActionCreateError
+{
+    InvalidSelection,
+    OfferNotFound,
+    ProfileNotFound,
+    ProfileAccountMismatch,
+    DecisionNotFound,
+    DecisionIsNotWouldPass,
+    MissingExecutionData,
+    UnsupportedSource,
+    ActiveActionExists,
+}
+
+public sealed record CreateTravelActionCommand(
+    OfferListingId OfferListingId,
+    SearchProfileId SearchProfileId,
+    DryRunDecisionId DecisionId,
+    bool AllowReadOnlyHover = false);
+
+public sealed record TravelActionCreateResult(
+    bool IsSuccess,
+    TravelAction? Action,
+    TravelActionCreateError? Error)
+{
+    public static TravelActionCreateResult Success(TravelAction action) => new(true, action, null);
+
+    public static TravelActionCreateResult Failure(TravelActionCreateError error) => new(false, null, error);
+}
+
+public enum TravelPreparationOutcome
+{
+    Ready,
+    Stopped,
+}
+
+public sealed record PreparedTravelListing(
+    OfferSnapshot FreshOffer,
+    DateTimeOffset TokenExpiresAtUtc);
+
+public sealed record TravelPreparationResult(
+    TravelPreparationOutcome Outcome,
+    PreparedTravelListing? Listing,
+    TravelStopCode StopCode);
+
+public enum InitialTravelRequestKind
+{
+    Accepted,
+    InDemand,
+    NotSent,
+    Rejected,
+    Unknown,
+}
+
+public sealed record InitialTravelRequestResult(
+    InitialTravelRequestKind Kind,
+    TravelStopCode StopCode);
+
+public enum ContinueTravelRequestKind
+{
+    Accepted,
+    InDemandAgain,
+    NotSent,
+    Rejected,
+    Unknown,
+}
+
+public sealed record ContinueTravelRequestResult(
+    ContinueTravelRequestKind Kind,
+    TravelStopCode StopCode);
+
+public enum GameHostState
+{
+    Ready,
+    WindowMissing,
+    DesktopUnavailable,
+    UnsupportedDisplay,
+    CalibrationMissing,
+}
+
+public sealed record GameHostCheck(GameHostState State, TravelStopCode StopCode);
+
+public sealed record GameObservationResult(
+    GameOfferObservation Observation,
+    TravelStopCode FailureCode);
+
+public sealed record TravelGameReadResult(
+    TravelGameVerificationOutcome Outcome,
+    TravelStopCode StopCode,
+    GameOfferObservation Observation);

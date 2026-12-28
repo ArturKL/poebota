@@ -86,4 +86,9 @@ public interface IFeedQueryRepository
         UserId ownerId,
         int limit,
         CancellationToken cancellationToken);
+
+    Task<FeedOffer?> GetOfferAsync(
+        UserId ownerId,
+        OfferListingId offerListingId,
+        CancellationToken cancellationToken);
 }

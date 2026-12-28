@@ -62,6 +62,41 @@ namespace PoEBot.Infrastructure.Persistence.Migrations
                     b.ToTable("DryRunDecisions", (string)null);
                 });
 
+            modelBuilder.Entity("PoEBot.Infrastructure.Persistence.InDemandObservationRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ObservedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("OfferListingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TravelActionId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TravelActionId");
+
+                    b.HasIndex("OfferListingId", "AccountId", "ObservedAtUtc");
+
+                    b.ToTable("InDemandObservations", (string)null);
+                });
+
             modelBuilder.Entity("PoEBot.Infrastructure.Persistence.OfferListingRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -254,6 +289,132 @@ namespace PoEBot.Infrastructure.Persistence.Migrations
                     b.ToTable("SearchProfiles", (string)null);
                 });
 
+            modelBuilder.Entity("PoEBot.Infrastructure.Persistence.TravelActionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("AllowReadOnlyHover")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("CompletedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("ContinueAttemptStartedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreatedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("DecisionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExpectedBaseType")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ExpectedGoldFee")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("ExpectedIndexedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ExpectedItemName")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExpectedLeagueId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExpectedListingId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("ExpectedPriceAmount")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExpectedPriceCurrency")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExpectedSeller")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExpectedSourceId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("InDemandObservedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("InitialAttemptStartedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("OfferListingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("QueryJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SearchProfileId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("StartedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StopCode")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("TeleportAcceptedAtUtc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TeleportAcceptedBy")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OfferListingId");
+
+                    b.HasIndex("OwnerId", "AccountId")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" = 1");
+
+                    b.HasIndex("OwnerId", "CreatedAtUtc");
+
+                    b.HasIndex("OwnerId", "AccountId", "Status");
+
+                    b.ToTable("TravelActions", (string)null);
+                });
+
             modelBuilder.Entity("PoEBot.Infrastructure.Persistence.DryRunDecisionRecord", b =>
                 {
                     b.HasOne("PoEBot.Infrastructure.Persistence.OfferListingRecord", "OfferListing")
@@ -271,6 +432,17 @@ namespace PoEBot.Infrastructure.Persistence.Migrations
                     b.Navigation("OfferListing");
 
                     b.Navigation("SearchProfile");
+                });
+
+            modelBuilder.Entity("PoEBot.Infrastructure.Persistence.InDemandObservationRecord", b =>
+                {
+                    b.HasOne("PoEBot.Infrastructure.Persistence.TravelActionRecord", "TravelAction")
+                        .WithMany("Observations")
+                        .HasForeignKey("TravelActionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TravelAction");
                 });
 
             modelBuilder.Entity("PoEBot.Infrastructure.Persistence.ProfileSeenListingRecord", b =>
@@ -303,6 +475,11 @@ namespace PoEBot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("PoEBot.Infrastructure.Persistence.SearchProfileRecord", b =>
                 {
                     b.Navigation("PollingState");
+                });
+
+            modelBuilder.Entity("PoEBot.Infrastructure.Persistence.TravelActionRecord", b =>
+                {
+                    b.Navigation("Observations");
                 });
 #pragma warning restore 612, 618
         }
