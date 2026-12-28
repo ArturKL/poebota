@@ -279,19 +279,19 @@ public partial class Home : ComponentBase, IDisposable
             _travelMessage = _browserState switch
             {
                 BrowserSessionState.LoginRequired =>
-                    "Открыт отдельный профиль Edge. Войдите в него вручную под аккаунтом игры; после входа повторите проверку.",
+                    "Открыт отдельный профиль Chrome. Войдите в него вручную под аккаунтом игры; после входа повторите проверку.",
                 BrowserSessionState.ChallengeRequired =>
-                    "Сайт требует проверку в открытом профиле Edge. Пройдите её вручную, затем повторите проверку.",
+                    "Сайт требует проверку в открытом профиле Chrome. Пройдите её вручную, затем повторите проверку.",
                 BrowserSessionState.SignedIn =>
-                    "Профиль Edge открыт, вход выполнен. Можно запускать проверку перехода.",
-                _ => "Профиль Edge не удалось открыть. Проверьте, что он не занят другим процессом.",
+                    "Профиль Chrome открыт, вход выполнен. Можно запускать проверку перехода.",
+                _ => "Профиль Chrome не удалось открыть. Проверьте, что он не занят другим процессом.",
             };
             await ReloadAsync();
         }
         catch (Exception)
         {
             _browserState = BrowserSessionState.Unavailable;
-            _travelError = "Не удалось открыть отдельный профиль Edge. Подробности — в локальных логах.";
+            _travelError = "Не удалось открыть отдельный профиль Chrome. Подробности — в локальных логах.";
         }
         finally
         {
@@ -354,11 +354,11 @@ public partial class Home : ComponentBase, IDisposable
             TravelStopCode.InvalidSelection => "некорректный выбор",
             TravelStopCode.ActiveActionExists => "уже есть активное действие",
             TravelStopCode.SessionUnavailable => "сессия сайта недоступна",
-            TravelStopCode.LoginRequired => "требуется вход в профиль Edge",
+            TravelStopCode.LoginRequired => "требуется вход в профиль Chrome",
             TravelStopCode.ChallengeRequired => "требуется ручная проверка сайта",
             TravelStopCode.AccountMismatch => "аккаунт сайта не совпал с игрой",
             TravelStopCode.BrowserUnavailable => "браузерный профиль недоступен",
-            TravelStopCode.ProfileLocked => "профиль Edge уже занят",
+            TravelStopCode.ProfileLocked => "профиль Chrome уже занят",
             TravelStopCode.OfferMissing => "лот не найден в свежей выдаче",
             TravelStopCode.OfferChanged => "лот изменился или исчез",
             TravelStopCode.CurrencyMismatch => "валюта не совпала",

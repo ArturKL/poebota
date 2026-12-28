@@ -8,16 +8,16 @@ using PoEBot.Domain;
 
 namespace PoEBot.Trade.Browser;
 
-public sealed class EdgeTravelBrowserOptions
+public sealed class ChromeTravelBrowserOptions
 {
     public string ProfileRoot { get; set; } = string.Empty;
     public Uri SiteBaseUri { get; set; } = new("https://pathofexile2.com/");
-    public string EdgeExecutablePath { get; set; } = string.Empty;
+    public string ChromeExecutablePath { get; set; } = string.Empty;
     public int RequestTimeoutSeconds { get; set; } = 20;
     public int NavigationTimeoutSeconds { get; set; } = 30;
 }
 
-public sealed class EdgeTravelBrowser : ITravelBrowserSession, ITravelRequestExecutor, IAsyncDisposable
+public sealed class ChromeTravelBrowser : ITravelBrowserSession, ITravelRequestExecutor, IAsyncDisposable
 {
     private const string SearchScript = """
         async (arg) => {
@@ -92,9 +92,9 @@ public sealed class EdgeTravelBrowser : ITravelBrowserSession, ITravelRequestExe
         }
         """;
 
-    private readonly EdgeTravelBrowserOptions _options;
+    private readonly ChromeTravelBrowserOptions _options;
     private readonly TimeProvider _time;
-    private readonly ILogger<EdgeTravelBrowser> _logger;
+    private readonly ILogger<ChromeTravelBrowser> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<TravelActionId, PreparedTravelContext> _prepared = [];
     private IPlaywright? _playwright;
@@ -102,10 +102,10 @@ public sealed class EdgeTravelBrowser : ITravelBrowserSession, ITravelRequestExe
     private IPage? _page;
     private GameAccountId? _accountId;
 
-    public EdgeTravelBrowser(
-        EdgeTravelBrowserOptions options,
+    public ChromeTravelBrowser(
+        ChromeTravelBrowserOptions options,
         TimeProvider time,
-        ILogger<EdgeTravelBrowser> logger)
+        ILogger<ChromeTravelBrowser> logger)
     {
         _options = options;
         _time = time;
@@ -168,7 +168,7 @@ public sealed class EdgeTravelBrowser : ITravelBrowserSession, ITravelRequestExe
         catch (PlaywrightException exception)
         {
             _logger.LogWarning(
-                "Managed Edge profile open failed with {ExceptionType}: {Message}",
+                "Managed Chrome profile open failed with {ExceptionType}: {Message}",
                 exception.GetType().Name,
                 exception.Message);
             return BrowserSessionState.Unavailable;
@@ -176,7 +176,7 @@ public sealed class EdgeTravelBrowser : ITravelBrowserSession, ITravelRequestExe
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             _logger.LogError(
-                "Managed Edge profile open failed with {ExceptionType}: {Message}",
+                "Managed Chrome profile open failed with {ExceptionType}: {Message}",
                 exception.GetType().Name,
                 exception.Message);
             return BrowserSessionState.Unavailable;
@@ -577,13 +577,13 @@ public sealed class EdgeTravelBrowser : ITravelBrowserSession, ITravelRequestExe
             ViewportSize = null,
             Args = ["--no-first-run", "--no-default-browser-check"],
         };
-        if (!string.IsNullOrWhiteSpace(_options.EdgeExecutablePath))
+        if (!string.IsNullOrWhiteSpace(_options.ChromeExecutablePath))
         {
-            launch.ExecutablePath = _options.EdgeExecutablePath;
+            launch.ExecutablePath = _options.ChromeExecutablePath;
         }
         else
         {
-            launch.Channel = "msedge";
+            launch.Channel = "chrome";
         }
 
         _context = await _playwright.Chromium.LaunchPersistentContextAsync(profileDirectory, launch);

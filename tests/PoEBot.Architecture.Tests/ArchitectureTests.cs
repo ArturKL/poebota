@@ -74,7 +74,7 @@ public sealed class ArchitectureTests
     [Fact]
     public void Trade_Browser_Adapter_Does_Not_Reference_Storage_Or_Ui()
     {
-        var references = typeof(EdgeTravelBrowser).Assembly.GetReferencedAssemblies()
+        var references = typeof(ChromeTravelBrowser).Assembly.GetReferencedAssemblies()
             .Select(assembly => assembly.Name ?? string.Empty)
             .ToArray();
 

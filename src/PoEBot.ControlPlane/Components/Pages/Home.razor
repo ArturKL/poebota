@@ -79,7 +79,7 @@
                     <div>
                         <h2>Проверить переход без покупки?</h2>
                         <p class="section-copy">
-                            Бот откроет отдельный профиль Edge, получит свежий лот, отправит
+                            Бот откроет отдельный профиль Chrome, получит свежий лот, отправит
                             <code>Travel to Hideout</code> и затем проверит витрину Ange. Покупка не выполняется.
                         </p>
                     </div>
@@ -92,7 +92,7 @@
                     <div><strong>Лига:</strong> @offer.Offer.LeagueId.Value</div>
                 </div>
                 <ul class="confirm-list">
-                    <li>Нужен отдельный профиль Edge с ручным входом под тем же аккаунтом, что запущен в игре.</li>
+                    <li>Нужен отдельный профиль Chrome с ручным входом под тем же аккаунтом, что запущен в игре.</li>
                     <li>При ответе <code>in demand</code> сохраняется метка и отправляется один автоматический <code>continue</code>.</li>
                     <li>Если результат запроса неоднозначен, он останется <code>Unknown</code>; автоматического повтора не будет.</li>
                     <li>На витрине будут проверены <code>MERCHANT</code>, фиолетовая подсветка, предмет, цена, валюта и комиссия.</li>
@@ -119,9 +119,9 @@
     <section class="panel">
         <div class="section-head">
             <div>
-                <h2>Профиль Edge для перехода</h2>
+                <h2>Профиль Chrome для перехода</h2>
                 <p class="section-copy">
-                    Отдельный управляемый профиль, не основной Edge. Cookies остаются внутри профиля;
+                    Отдельный управляемый профиль, не основной Chrome. Cookies остаются внутри профиля;
                     приложение не читает и не выгружает их. Вход, 2FA и проверку сайта проходит пользователь.
                 </p>
             </div>
@@ -131,7 +131,7 @@
         </div>
         <div class="button-row">
             <button type="button" class="btn btn-primary" disabled="@_browserBusy" @onclick="OpenBrowserProfileAsync">
-                @(_browserBusy ? "Открытие…" : "Открыть профиль Edge для входа")
+                @(_browserBusy ? "Открытие…" : "Открыть профиль Chrome для входа")
             </button>
             @if (HasActiveTravel)
             {
@@ -139,7 +139,7 @@
             }
         </div>
         <p class="hint">
-            Для этапа 1.2 используется установленный Edge; Chrome ставить не нужно.
+            Для этапа 1.2 используется установленный Chrome.
             Игра должна быть запущена под тем же аккаунтом в нужной лиге.
         </p>
     </section>
@@ -430,7 +430,7 @@
                             {
                                 <span>Причина: @TravelStopText(action.StopCode)</span>
                             }
-                            <span>Профиль Edge: @BrowserStateText(_browserState)</span>
+                            <span>Профиль Chrome: @BrowserStateText(_browserState)</span>
                         </div>
                         @if (action.AllowReadOnlyHover)
                         {

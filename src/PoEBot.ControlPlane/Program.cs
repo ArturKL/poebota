@@ -34,6 +34,11 @@ var dataDirectory = string.IsNullOrWhiteSpace(configuredDataDirectory)
         "poebota")
     : Path.GetFullPath(configuredDataDirectory, builder.Environment.ContentRootPath);
 Directory.CreateDirectory(dataDirectory);
+var playwrightTempDirectory = Path.Combine(dataDirectory, "tmp");
+Directory.CreateDirectory(playwrightTempDirectory);
+Environment.SetEnvironmentVariable("TEMP", playwrightTempDirectory);
+Environment.SetEnvironmentVariable("TMP", playwrightTempDirectory);
+Environment.SetEnvironmentVariable("TMPDIR", playwrightTempDirectory);
 var databasePath = Path.Combine(dataDirectory, "poebota.db");
 var connectionString = new SqliteConnectionStringBuilder
 {
@@ -75,11 +80,11 @@ builder.Services.AddScoped<PollingCoordinator>();
 builder.Services.AddSingleton<PollingWorker>();
 builder.Services.AddHostedService(services => services.GetRequiredService<PollingWorker>());
 
-var browserOptions = builder.Configuration.GetSection("Travel:Browser").Get<EdgeTravelBrowserOptions>()
-    ?? new EdgeTravelBrowserOptions();
+var browserOptions = builder.Configuration.GetSection("Travel:Browser").Get<ChromeTravelBrowserOptions>()
+    ?? new ChromeTravelBrowserOptions();
 if (string.IsNullOrWhiteSpace(browserOptions.ProfileRoot))
 {
-    browserOptions.ProfileRoot = Path.Combine(dataDirectory, "browser-profiles");
+    browserOptions.ProfileRoot = Path.Combine(dataDirectory, "chrome-profiles");
 }
 
 var gameOptions = builder.Configuration.GetSection("Travel:Game").Get<WindowsGameOptions>()
@@ -94,9 +99,9 @@ var travelOptions = builder.Configuration.GetSection("Travel:Execution").Get<Tra
 builder.Services.AddSingleton(browserOptions);
 builder.Services.AddSingleton(gameOptions);
 builder.Services.AddSingleton(travelOptions);
-builder.Services.AddSingleton<EdgeTravelBrowser>();
-builder.Services.AddSingleton<ITravelBrowserSession>(services => services.GetRequiredService<EdgeTravelBrowser>());
-builder.Services.AddSingleton<ITravelRequestExecutor>(services => services.GetRequiredService<EdgeTravelBrowser>());
+builder.Services.AddSingleton<ChromeTravelBrowser>();
+builder.Services.AddSingleton<ITravelBrowserSession>(services => services.GetRequiredService<ChromeTravelBrowser>());
+builder.Services.AddSingleton<ITravelRequestExecutor>(services => services.GetRequiredService<ChromeTravelBrowser>());
 builder.Services.AddSingleton<IGameScreenReader, WindowsGameScreenReader>();
 builder.Services.AddScoped<ITravelActionStore, SqliteTravelActionStore>();
 builder.Services.AddScoped<TravelActionService>();
