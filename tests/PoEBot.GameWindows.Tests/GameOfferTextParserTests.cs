@@ -85,4 +85,188 @@ public sealed class GameOfferTextParserTests
 
         Assert.Equal(16043, observation.GoldFee);
     }
+
+    [Fact]
+    public void Live_Tooltip_Ocr_Verifies_Expected_Legacy_Rune()
+    {
+        var expected = LegacyExpectation();
+        var tooltip = string.Join(
+            "\n",
+            "LEGACY OF SHIVERSTING",
+            "RUNE",
+            "LIMITED TO: 1 ALDUR'S LEGACY",
+            "REQUIRES: LEVEL 65",
+            "SOCKET-BOUND",
+            "TWO HAND SWORDS: CANNOT BE FROZEN",
+            "4x W CHAOS ORrB",
+            "W2 o 750");
+
+        var observation = GameOfferTextParser.Parse(
+            "MERCHANT",
+            tooltip,
+            expected,
+            merchantDetected: true,
+            purpleHighlightDetected: true,
+            CurrencyCatalog.LoadDefault());
+
+        Assert.Equal("Legacy of Shiversting", observation.BaseType);
+        Assert.Null(observation.ItemName);
+        Assert.Equal(4m, observation.PriceAmount);
+        Assert.Equal("chaos", observation.CurrencyId);
+        Assert.Equal(750, observation.GoldFee);
+        Assert.Equal(
+            TravelGameVerificationOutcome.Verified,
+            TravelOfferComparer.VerifyGame(expected, observation).Outcome);
+    }
+
+    [Fact]
+    public void Live_Full_Frame_Ocr_With_Ocr_Errors_Is_Matched_Tolerantly()
+    {
+        var expected = LegacyExpectation();
+        var screen = string.Join(
+            "\n",
+            "ERCHANT",
+            "LECACV OF SHIVERSTI NG",
+            "RUNE",
+            "LIMITED TO: 1 ALDUR'S LEGACY",
+            "4x T chaos ors",
+            "EAY",
+            "why do we have",
+            "& 750");
+
+        Assert.True(GameOfferTextParser.ContainsMerchant(screen));
+        var observation = GameOfferTextParser.Parse(
+            screen,
+            string.Empty,
+            expected,
+            merchantDetected: true,
+            purpleHighlightDetected: true,
+            CurrencyCatalog.LoadDefault());
+
+        Assert.Equal("Legacy of Shiversting", observation.BaseType);
+        Assert.Equal(4m, observation.PriceAmount);
+        Assert.Equal("chaos", observation.CurrencyId);
+        Assert.Equal(750, observation.GoldFee);
+        Assert.Equal(
+            TravelGameVerificationOutcome.Verified,
+            TravelOfferComparer.VerifyGame(expected, observation).Outcome);
+    }
+
+    [Theory]
+    [InlineData("MERCHANT", true)]
+    [InlineData("ERCHANT", true)]
+    [InlineData("MERCHANDISE", false)]
+    [InlineData("RUNE", false)]
+    public void Merchant_Title_Detection_Handles_Missing_M_Only(string value, bool expected)
+    {
+        Assert.Equal(expected, GameOfferTextParser.ContainsMerchant(value));
+    }
+
+    [Fact]
+    public void Missing_Fee_After_Price_Is_Not_Guessed_From_Numbers_Before_Price()
+    {
+        var observation = GameOfferTextParser.Parse(
+            "MERCHANT\nLEGACY OF SHIVERSTING\nLIMITED TO: 1 ALDUR'S LEGACY\nREQUIRES: LEVEL 65\n4x Chaos Orb",
+            LegacyExpectation(),
+            purpleHighlightDetected: true,
+            CurrencyCatalog.LoadDefault());
+
+        Assert.Equal(4m, observation.PriceAmount);
+        Assert.Equal("chaos", observation.CurrencyId);
+        Assert.Null(observation.GoldFee);
+        Assert.Equal(
+            TravelStopCode.FeeUnreadable,
+            TravelOfferComparer.VerifyGame(LegacyExpectation(), observation).StopCode);
+    }
+
+    [Fact]
+    public void Tooltip_Fee_Is_Preferred_Over_Noisy_Full_Frame_Fee()
+    {
+        var observation = GameOfferTextParser.Parse(
+            "MERCHANT\n4x Chaos Orb\n& 750",
+            "LEGACY OF SHIVERSTING\n4x W CHAOS ORrB\nW2 o 900",
+            LegacyExpectation(),
+            merchantDetected: true,
+            purpleHighlightDetected: true,
+            CurrencyCatalog.LoadDefault());
+
+        Assert.Equal(900, observation.GoldFee);
+    }
+
+    [Fact]
+    public void Live_Tyranny_Frame_Uses_Screen_Price_And_Tooltip_Fee()
+    {
+        var expected = TyrannyExpectation();
+        var screen = string.Join(
+            "\n",
+            "LEGACY OF TYRANNY'S GRIP",
+            "RUNE",
+            "2X ﬂ CHAOS OrB.",
+            "ﬂ",
+            ")\"'%",
+            "}%r;(",
+            "10",
+            "% 750");
+        var tooltip = string.Join(
+            "\n",
+            "LEGACY OF TYRANNY'S GRIP",
+            "RUNE",
+            "ZX/W CHAOS ORB ol",
+            "R 750",
+            "| & 2T Chaos Ors",
+            "I y “% 750");
+
+        var observation = GameOfferTextParser.Parse(
+            screen,
+            tooltip,
+            expected,
+            merchantDetected: true,
+            purpleHighlightDetected: true,
+            CurrencyCatalog.LoadDefault());
+
+        Assert.Equal("Legacy of Tyranny's Grip", observation.BaseType);
+        Assert.Equal(2m, observation.PriceAmount);
+        Assert.Equal("chaos", observation.CurrencyId);
+        Assert.Equal(750, observation.GoldFee);
+        Assert.Equal(
+            TravelGameVerificationOutcome.Verified,
+            TravelOfferComparer.VerifyGame(expected, observation).Outcome);
+    }
+
+    [Fact]
+    public void Ambiguous_Fee_Candidates_Inside_Tooltip_Are_Not_Guessed()
+    {
+        var observation = GameOfferTextParser.Parse(
+            "MERCHANT",
+            "LEGACY OF SHIVERSTING\n4x Chaos Orb\nR 750\n4x Chaos Orb\nW 900",
+            LegacyExpectation(),
+            merchantDetected: true,
+            purpleHighlightDetected: true,
+            CurrencyCatalog.LoadDefault());
+
+        Assert.Equal(4m, observation.PriceAmount);
+        Assert.Null(observation.GoldFee);
+    }
+
+    private static TravelExpectation LegacyExpectation() => new(
+        new SourceId("pathofexile2"),
+        new LeagueId("Conquerors of Wraeclast"),
+        new ListingId("listing-live"),
+        null,
+        "Legacy of Shiversting",
+        new Money(4, new CurrencyId("chaos")),
+        new GoldAmount(750),
+        "sayannek#6792",
+        null);
+
+    private static TravelExpectation TyrannyExpectation() => new(
+        new SourceId("pathofexile2"),
+        new LeagueId("Conquerors of Wraeclast"),
+        new ListingId("listing-live-tyranny"),
+        null,
+        "Legacy of Tyranny's Grip",
+        new Money(2, new CurrencyId("chaos")),
+        new GoldAmount(750),
+        "Marrionette#9956",
+        null);
 }

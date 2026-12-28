@@ -637,12 +637,17 @@ public sealed class EdgeTravelBrowser : ITravelBrowserSession, ITravelRequestExe
             return BrowserSessionState.ChallengeRequired;
         }
 
-        if (snapshot.HasLogin && !snapshot.HasLogout && !snapshot.HasProfileLink)
+        if (snapshot.HasLogout || snapshot.HasProfileLink)
+        {
+            return BrowserSessionState.SignedIn;
+        }
+
+        if (snapshot.HasLogin || string.IsNullOrWhiteSpace(snapshot.Text))
         {
             return BrowserSessionState.LoginRequired;
         }
 
-        return BrowserSessionState.SignedIn;
+        return BrowserSessionState.LoginRequired;
     }
 
     private static bool TryParseFetchedListing(
