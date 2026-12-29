@@ -1,0 +1,67 @@
+@{
+    var primary = !string.IsNullOrWhiteSpace(Characteristics.Name)
+        ? Characteristics.Name
+        : Characteristics.BaseType;
+    var secondary =
+        !string.IsNullOrWhiteSpace(Characteristics.Name) &&
+        !string.Equals(
+            Characteristics.Name,
+            Characteristics.BaseType,
+            StringComparison.OrdinalIgnoreCase)
+            ? Characteristics.BaseType
+            : null;
+}
+
+<div class="item-tooltip" role="tooltip" id="@Id">
+    <div class="item-tooltip-kicker">Характеристики предмета</div>
+    @if (!string.IsNullOrWhiteSpace(primary) || !string.IsNullOrWhiteSpace(secondary))
+    {
+        <div class="item-tooltip-head">
+            @if (!string.IsNullOrWhiteSpace(primary))
+            {
+                <strong>@primary</strong>
+            }
+            @if (!string.IsNullOrWhiteSpace(secondary))
+            {
+                <span>@secondary</span>
+            }
+        </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(MetaText))
+    {
+        <div class="item-tooltip-meta">@MetaText</div>
+    }
+    @foreach (var section in Characteristics.Sections)
+    {
+        <div class="item-tooltip-section">
+            <div class="item-tooltip-section-title">@section.Title</div>
+            @foreach (var line in section.Lines)
+            {
+                <div class="item-tooltip-line">@line</div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public ItemCharacteristics Characteristics { get; set; } = default!;
+
+    [Parameter]
+    public string? Id { get; set; }
+
+    private string MetaText
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (Characteristics.ItemLevel is { } itemLevel)
+            {
+                parts.Add($"Item level {itemLevel}");
+            }
+
+            parts.AddRange(Characteristics.Flags);
+            return string.Join(" · ", parts);
+        }
+    }
+}

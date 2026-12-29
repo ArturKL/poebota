@@ -15,4 +15,8 @@
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="PoEBot.Infrastructure.Tests" />
+  </ItemGroup>
+
 </Project>

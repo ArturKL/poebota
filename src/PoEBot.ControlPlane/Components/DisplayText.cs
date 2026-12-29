@@ -4,6 +4,8 @@ using PoEBot.Domain;
 
 namespace PoEBot.ControlPlane.Components;
 
+public readonly record struct DurationDisplay(string Value, string Unit);
+
 public static class DisplayText
 {
     public static string FormatTime(DateTimeOffset? value) =>
@@ -18,13 +20,50 @@ public static class DisplayText
                 "dd.MM.yyyy HH:mm:ss.fff",
                 CultureInfo.InvariantCulture);
 
-    public static string FormatMs(long durationMs) =>
+    public static DurationDisplay FormatDurationParts(long durationMs)
+    {
+        if (durationMs < 0)
+        {
+            durationMs = 0;
+        }
+
+        if (durationMs < 1000)
+        {
+            return new DurationDisplay(FormatMilliseconds(durationMs), "мс");
+        }
+
+        if (durationMs < 60_000)
+        {
+            return new DurationDisplay(FormatSeconds(durationMs / 1000m), "с");
+        }
+
+        var minutes = durationMs / 60_000;
+        var seconds = (durationMs % 60_000) / 1000m;
+        return new DurationDisplay(
+            $"{minutes} мин {FormatSeconds(seconds, "00.000")}",
+            "с");
+    }
+
+    public static string FormatDuration(long? durationMs)
+    {
+        if (durationMs is null)
+        {
+            return "—";
+        }
+
+        var parts = FormatDurationParts(durationMs.Value);
+        return $"{parts.Value} {parts.Unit}";
+    }
+
+    private static string FormatMilliseconds(long durationMs) =>
         durationMs
             .ToString("N0", CultureInfo.InvariantCulture)
             .Replace(',', '\u00A0');
 
-    public static string FormatDuration(long? durationMs) =>
-        durationMs is null ? "—" : $"{FormatMs(durationMs.Value)} мс";
+    private static string FormatSeconds(decimal seconds, string format = "0.000") =>
+        seconds
+            .ToString(format, CultureInfo.InvariantCulture)
+            .Replace('.', ',');
 
     public static string FormatDecimal(decimal value) =>
         value.ToString("0.########", CultureInfo.InvariantCulture);

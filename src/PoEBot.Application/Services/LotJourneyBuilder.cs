@@ -148,7 +148,8 @@ public static class LotJourneyBuilder
             facts.LatestTravel?.Status,
             facts.LatestTravel?.StopCode,
             facts.TravelActionCount,
-            steps);
+            steps,
+            facts.Characteristics);
 
         void AddTravelSteps(LotTravelSnapshot travel)
         {

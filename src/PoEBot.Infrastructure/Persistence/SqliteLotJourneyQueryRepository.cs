@@ -110,7 +110,8 @@ public sealed class SqliteLotJourneyQueryRepository : ILotJourneyQueryRepository
                         latestAction.ContinueAttemptStartedAtUtc,
                         latestAction.TeleportAcceptedAtUtc,
                         latestAction.CompletedAtUtc),
-                journeyActions?.Length ?? 0);
+                journeyActions?.Length ?? 0,
+                TradeItemCharacteristicsParser.Parse(row.Offer.RawJson));
         }).ToArray();
     }
 

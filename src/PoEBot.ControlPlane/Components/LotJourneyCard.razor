@@ -1,3 +1,10 @@
+@{
+    var title = DisplayText.ItemTitle(Journey.Offer);
+    var characteristics = Journey.Characteristics;
+    var tooltipId =
+        $"item-tip-{Journey.OfferListingId.Value:N}-{Journey.SearchProfileId.Value:N}";
+}
+
 <article class="journey-card">
     <div class="journey-head">
         <div class="journey-main">
@@ -10,7 +17,17 @@
                     @DisplayText.JourneyOutcomeText(Journey.Outcome)
                 </span>
             </div>
-            <div class="journey-title">@DisplayText.ItemTitle(Journey.Offer)</div>
+            @if (characteristics is not null)
+            {
+                <div class="journey-title-tip" tabindex="0" aria-describedby="@tooltipId">
+                    <div class="journey-title">@title</div>
+                    <ItemCharacteristicsTooltip Characteristics="characteristics" Id="@tooltipId" />
+                </div>
+            }
+            else
+            {
+                <div class="journey-title">@title</div>
+            }
             @if (!string.IsNullOrWhiteSpace(DisplayText.ItemSubtitle(Journey.Offer)))
             {
                 <div class="journey-subtitle">@DisplayText.ItemSubtitle(Journey.Offer)</div>
@@ -43,7 +60,8 @@
     <div class="journey-pipeline-head">
         <span>Шаги лота</span>
         <span class="journey-legend">
-            Справа — время от предыдущего события; у незавершённых шагов — «—».
+            Справа — время от предыдущего события: до секунды в мс, дальше в секундах
+            или минутах с секундами; у незавершённых шагов — «—».
         </span>
     </div>
 
@@ -69,8 +87,9 @@
                 <div class="step-duration @(step.DurationMs is null ? "is-empty" : null)">
                     @if (step.DurationMs is { } durationMs)
                     {
-                        <span class="duration-value">@DisplayText.FormatMs(durationMs)</span>
-                        <span class="duration-unit">мс</span>
+                        var duration = DisplayText.FormatDurationParts(durationMs);
+                        <span class="duration-value">@duration.Value</span>
+                        <span class="duration-unit">@duration.Unit</span>
                     }
                     else
                     {

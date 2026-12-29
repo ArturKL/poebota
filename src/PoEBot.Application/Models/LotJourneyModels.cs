@@ -39,6 +39,17 @@ public enum LotJourneyOutcome
     TravelUnknown,
 }
 
+public sealed record ItemCharacteristicSection(
+    string Title,
+    IReadOnlyList<string> Lines);
+
+public sealed record ItemCharacteristics(
+    string? Name,
+    string? BaseType,
+    int? ItemLevel,
+    IReadOnlyList<string> Flags,
+    IReadOnlyList<ItemCharacteristicSection> Sections);
+
 public sealed record LotJourneyStep(
     LotJourneyStepKind Kind,
     string Title,
@@ -70,7 +81,8 @@ public sealed record LotJourneyFacts(
     IReadOnlyList<DryRunRejectionReason> DryRunReasons,
     DateTimeOffset DryRunEvaluatedAtUtc,
     LotTravelSnapshot? LatestTravel,
-    int TravelActionCount);
+    int TravelActionCount,
+    ItemCharacteristics? Characteristics = null);
 
 public sealed record LotJourney(
     OfferListingId OfferListingId,
@@ -89,4 +101,5 @@ public sealed record LotJourney(
     TravelActionStatus? TravelStatus,
     TravelStopCode? StopCode,
     int TravelActionCount,
-    IReadOnlyList<LotJourneyStep> Steps);
+    IReadOnlyList<LotJourneyStep> Steps,
+    ItemCharacteristics? Characteristics = null);
