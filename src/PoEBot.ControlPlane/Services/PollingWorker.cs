@@ -15,7 +15,10 @@ public sealed class PollingWorker : BackgroundService
     private readonly TimeProvider _time;
     private readonly ILogger<PollingWorker> _logger;
     private readonly Channel<SearchProfileId> _manualQueue = Channel.CreateUnbounded<SearchProfileId>();
+    private readonly Channel<SearchProfileId> _liveSyncQueue = Channel.CreateUnbounded<SearchProfileId>();
     private readonly object _statusGate = new();
+    private readonly object _liveSyncGate = new();
+    private readonly Dictionary<SearchProfileId, LiveSyncState> _liveSyncStates = [];
 
     private bool _autoPollingEnabled = false;
     private DateTimeOffset? _lastLoopAtUtc;
@@ -92,6 +95,35 @@ public sealed class PollingWorker : BackgroundService
         return written;
     }
 
+    public bool RequestLiveSync(SearchProfileId profileId)
+    {
+        lock (_liveSyncGate)
+        {
+            if (_liveSyncStates.TryGetValue(profileId, out var state))
+            {
+                state.Dirty = true;
+                return false;
+            }
+
+            _liveSyncStates[profileId] = new LiveSyncState();
+        }
+
+        if (_liveSyncQueue.Writer.TryWrite(profileId))
+        {
+            _logger.LogDebug(
+                "Live-triggered polling was requested for profile {ProfileId}.",
+                profileId.Value);
+            return true;
+        }
+
+        lock (_liveSyncGate)
+        {
+            _liveSyncStates.Remove(profileId);
+        }
+
+        return false;
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation("Polling worker started.");
@@ -101,6 +133,7 @@ public sealed class PollingWorker : BackgroundService
             {
                 await using var scope = _scopeFactory.CreateAsyncScope();
                 await ProcessManualQueueAsync(scope.ServiceProvider, stoppingToken);
+                await ProcessLiveQueueAsync(scope.ServiceProvider, stoppingToken);
                 if (AutoPollingEnabled)
                 {
                     await PollDueProfilesAsync(scope.ServiceProvider, stoppingToken);
@@ -141,6 +174,39 @@ public sealed class PollingWorker : BackgroundService
         while (_manualQueue.Reader.TryRead(out var profileId))
         {
             await SyncProfileAsync(coordinator, profileId, cancellationToken);
+        }
+    }
+
+    private async Task ProcessLiveQueueAsync(
+        IServiceProvider services,
+        CancellationToken cancellationToken)
+    {
+        var coordinator = services.GetRequiredService<PollingCoordinator>();
+        while (_liveSyncQueue.Reader.TryRead(out var profileId))
+        {
+            await SyncProfileAsync(coordinator, profileId, cancellationToken);
+
+            var requeue = false;
+            lock (_liveSyncGate)
+            {
+                if (_liveSyncStates.TryGetValue(profileId, out var state))
+                {
+                    if (state.Dirty)
+                    {
+                        state.Dirty = false;
+                        requeue = true;
+                    }
+                    else
+                    {
+                        _liveSyncStates.Remove(profileId);
+                    }
+                }
+            }
+
+            if (requeue)
+            {
+                _liveSyncQueue.Writer.TryWrite(profileId);
+            }
         }
     }
 
@@ -237,5 +303,10 @@ public sealed class PollingWorker : BackgroundService
                     summary.NewListings);
                 break;
         }
+    }
+
+    private sealed class LiveSyncState
+    {
+        public bool Dirty { get; set; }
     }
 }

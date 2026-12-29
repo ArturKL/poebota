@@ -36,6 +36,7 @@ public partial class Home : ComponentBase, IDisposable
     private bool _manualLoginBusy;
     private string? _travelError;
     private string? _travelMessage;
+    private string? _liveMessage;
     private BrowserSessionState _browserState = BrowserSessionState.NotRunning;
     private DateTimeOffset _nextBrowserPollAtUtc = DateTimeOffset.MinValue;
 
@@ -60,10 +61,22 @@ public partial class Home : ComponentBase, IDisposable
     [Inject]
     public TravelWorker TravelWorker { get; set; } = default!;
 
+    [Inject]
+    public LiveSearchWorker LiveWorker { get; set; } = default!;
+
     private bool IsDevToolsBrowserOpen =>
         _browserState is BrowserSessionState.SignedIn
             or BrowserSessionState.LoginRequired
             or BrowserSessionState.ChallengeRequired;
+
+    private string LiveStatusText =>
+        !LiveWorker.Enabled
+            ? "остановлен"
+            : LiveWorker.WaitingForBrowser
+                ? "ждёт профиль Chrome"
+                : LiveWorker.ActiveSubscriptions > 0
+                    ? $"активен: {LiveWorker.ActiveSubscriptions}"
+                    : "включён";
 
     protected override async Task OnInitializedAsync()
     {
@@ -514,6 +527,15 @@ public partial class Home : ComponentBase, IDisposable
         _actionMessage = enabled
             ? "Автоопрос включён."
             : "Автоопрос остановлен. Ручная синхронизация остаётся доступна.";
+        await ReloadAsync();
+    }
+
+    private async Task SetLiveSearchAsync(bool enabled)
+    {
+        LiveWorker.SetEnabled(enabled);
+        _liveMessage = enabled
+            ? "Live search включён. Для подключения нужен открытый авторизованный профиль Chrome с DevTools."
+            : "Live search остановлен.";
         await ReloadAsync();
     }
 

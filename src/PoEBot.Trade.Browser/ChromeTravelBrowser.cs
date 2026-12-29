@@ -566,6 +566,34 @@ public sealed class ChromeTravelBrowser : ITravelBrowserSession, ITravelRequestE
         }
     }
 
+    internal async Task<T> ExecuteWithOpenPageAsync<T>(
+        GameAccountId accountId,
+        Func<IPage, Task<T>> action,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_context is null || _context.IsClosed)
+            {
+                throw new PlaywrightException("The managed Chrome profile is not running.");
+            }
+
+            if (_accountId != accountId)
+            {
+                throw new InvalidOperationException("The managed Chrome profile belongs to another game account.");
+            }
+
+            var page = await EnsurePageAsync(cancellationToken);
+            return await action(page);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     private async Task LaunchAsync(GameAccountId accountId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

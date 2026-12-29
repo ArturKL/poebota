@@ -103,12 +103,15 @@ builder.Services.AddSingleton<ChromeTravelBrowser>();
 builder.Services.AddSingleton<ITravelBrowserSession>(services => services.GetRequiredService<ChromeTravelBrowser>());
 builder.Services.AddSingleton<ITravelRequestExecutor>(services => services.GetRequiredService<ChromeTravelBrowser>());
 builder.Services.AddSingleton<ITravelBrowserManualLauncher, ChromeManualBrowserLauncher>();
+builder.Services.AddSingleton<ITradeLiveClient, ChromeLiveTradeClient>();
 builder.Services.AddSingleton<IGameScreenReader, WindowsGameScreenReader>();
 builder.Services.AddScoped<ITravelActionStore, SqliteTravelActionStore>();
 builder.Services.AddScoped<TravelActionService>();
 builder.Services.AddScoped<TravelActionProcessor>();
 builder.Services.AddSingleton<TravelWorker>();
 builder.Services.AddHostedService(services => services.GetRequiredService<TravelWorker>());
+builder.Services.AddSingleton<LiveSearchWorker>();
+builder.Services.AddHostedService(services => services.GetRequiredService<LiveSearchWorker>());
 
 var app = builder.Build();
 

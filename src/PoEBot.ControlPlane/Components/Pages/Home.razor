@@ -169,6 +169,54 @@
     <section class="panel">
         <div class="section-head">
             <div>
+                <h2>Live search</h2>
+                <p class="section-copy">
+                    Быстрый сигнал о новом лоте: live-подписка открывается внутри управляемого
+                    Chrome, а затем запускает обычную синхронизацию search + fetch. Поэтому
+                    сохраняются общий rate limiter, baseline, дедупликация и правила dry-run.
+                </p>
+            </div>
+            <span class="badge @(LiveWorker.Enabled ? "badge-dry" : "badge-muted")">
+                @LiveStatusText
+            </span>
+        </div>
+        <p class="section-copy">
+            Нужен открытый профиль Chrome с DevTools, авторизованный под аккаунтом сайта.
+            Сначала пройдите вход и Cloudflare в окне без DevTools, полностью закройте его и
+            откройте профиль с DevTools кнопкой выше.
+        </p>
+        <div class="button-row">
+            <button type="button" class="btn btn-primary" disabled="@LiveWorker.Enabled"
+                    @onclick="() => SetLiveSearchAsync(true)">Запустить live-поиск</button>
+            <button type="button" class="btn btn-ghost" disabled="@(!LiveWorker.Enabled)"
+                    @onclick="() => SetLiveSearchAsync(false)">Остановить live-поиск</button>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(_liveMessage))
+        {
+            <div class="alert alert-info" role="status">@_liveMessage</div>
+        }
+        @if (LiveWorker.Enabled)
+        {
+            <p class="hint">
+                Ожидание браузера: @(LiveWorker.WaitingForBrowser ? "да" : "нет").
+                Последнее live-событие: @FormatTime(LiveWorker.LastEventAtUtc).
+            </p>
+        }
+        @if (!string.IsNullOrWhiteSpace(LiveWorker.LastError))
+        {
+            <div class="alert alert-error" role="alert">@LiveWorker.LastError</div>
+        }
+        <p class="hint">
+            В этом срезе live поддерживается только для source <code>pathofexile2</code>.
+            Подписываются все включённые поиски локального аккаунта; лимит сайта —
+            не более 20 одновременных live-поисков. Live выключен по умолчанию и не заменяет
+            обязательный polling.
+        </p>
+    </section>
+
+    <section class="panel">
+        <div class="section-head">
+            <div>
                 <h2>@(_editingProfileId is null ? "Добавить поиск" : "Редактировать поиск")</h2>
                 <p class="section-copy">
                     Вставьте ссылку на поиск PoE2. Состояние поиска декодируется локально;

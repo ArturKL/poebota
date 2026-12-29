@@ -81,3 +81,46 @@ public interface ITradeReadClient
         TradeFetchRequest request,
         CancellationToken cancellationToken);
 }
+
+public sealed record TradeLiveWatchRequest(
+    GameAccountId AccountId,
+    SourceId SourceId,
+    LeagueId LeagueId,
+    string SearchState);
+
+public sealed record TradeLiveSignal(int NewListings);
+
+public enum TradeLiveFailureKind
+{
+    BrowserUnavailable,
+    LoginRequired,
+    ChallengeRequired,
+    UnsupportedSource,
+    RateLimited,
+    ConnectionClosed,
+    ProtocolError,
+}
+
+public sealed class TradeLiveClientException : Exception
+{
+    public TradeLiveFailureKind Kind { get; }
+    public int? CloseCode { get; }
+
+    public TradeLiveClientException(
+        string message,
+        TradeLiveFailureKind kind,
+        int? closeCode = null,
+        Exception? innerException = null)
+        : base(message, innerException)
+    {
+        Kind = kind;
+        CloseCode = closeCode;
+    }
+}
+
+public interface ITradeLiveClient
+{
+    IAsyncEnumerable<TradeLiveSignal> WatchAsync(
+        TradeLiveWatchRequest request,
+        CancellationToken cancellationToken);
+}
