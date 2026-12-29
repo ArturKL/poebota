@@ -44,9 +44,18 @@
         <span>Лига: @Journey.Offer.LeagueId.Value</span>
         <span>Продавец: @(Journey.Offer.Seller ?? "не указан")</span>
         <span>Метод: @(Journey.Offer.Method ?? "—")</span>
-        @if (Journey.TotalDurationMs is not null)
+        @if (Journey.TotalDurationMs is { } totalDurationMs)
         {
-            <span>Всего от публикации: @DisplayText.FormatDuration(Journey.TotalDurationMs)</span>
+            var totalDuration = DisplayText.FormatDurationParts(totalDurationMs);
+            <span>
+                Всего от публикации:
+                @totalDuration.Value
+                @if (!string.IsNullOrEmpty(totalDuration.Fraction))
+                {
+                    <span class="duration-fraction">@totalDuration.Fraction</span>
+                }
+                @("\u00A0" + totalDuration.Unit)
+            </span>
         }
     </div>
 
@@ -60,8 +69,8 @@
     <div class="journey-pipeline-head">
         <span>Шаги лота</span>
         <span class="journey-legend">
-            Справа — время от предыдущего события: до секунды в мс, дальше в секундах
-            или минутах с секундами; у незавершённых шагов — «—».
+            Справа — время от предыдущего события: мс, секунды с мелкими долями,
+            минуты или часы; у незавершённых шагов — «—».
         </span>
     </div>
 
@@ -89,7 +98,11 @@
                     {
                         var duration = DisplayText.FormatDurationParts(durationMs);
                         <span class="duration-value">@duration.Value</span>
-                        <span class="duration-unit">@duration.Unit</span>
+                        @if (!string.IsNullOrEmpty(duration.Fraction))
+                        {
+                            <span class="duration-fraction">@duration.Fraction</span>
+                        }
+                        <span class="duration-unit">@("\u00A0" + duration.Unit)</span>
                     }
                     else
                     {

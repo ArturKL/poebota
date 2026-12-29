@@ -1237,6 +1237,18 @@ a.btn {
     white-space: nowrap;
 }
 
+.duration-fraction {
+    color: var(--gold);
+    font-size: 0.86em;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.step-duration .duration-fraction {
+    color: var(--gold-strong);
+    font-size: 1rem;
+}
+
 .duration-unit {
     color: var(--faint);
     font-size: 0.74rem;
@@ -1394,6 +1406,10 @@ a.btn {
 
     .duration-value {
         font-size: 1.2rem;
+    }
+
+    .step-duration .duration-fraction {
+        font-size: 0.86rem;
     }
 
     .item-tooltip {
