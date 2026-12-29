@@ -1,0 +1,91 @@
+@if (Journey is not null)
+{
+    var offer = Journey.Offer;
+    <div class="modal-backdrop" role="presentation">
+        <section class="panel confirm-panel" role="dialog" aria-modal="true" aria-label="Подтверждение проверки перехода">
+            <div class="section-head">
+                <div>
+                    <h2>Проверить переход без покупки?</h2>
+                    <p class="section-copy">
+                        Бот откроет отдельный профиль Chrome, получит свежий лот, отправит
+                        <code>Travel to Hideout</code> и затем проверит витрину Ange. Покупка не выполняется.
+                    </p>
+                </div>
+            </div>
+            <div class="confirm-summary">
+                <div><strong>Предмет:</strong> @DisplayText.ItemTitle(offer)</div>
+                <div><strong>Цена:</strong> @DisplayText.FormatPrice(offer) · <strong>Комиссия:</strong> @DisplayText.FormatFee(offer) золота</div>
+                <div><strong>Продавец:</strong> @(offer.Seller ?? "не указан")</div>
+                <div><strong>Профиль:</strong> @Journey.ProfileName</div>
+                <div><strong>Лига:</strong> @offer.LeagueId.Value</div>
+            </div>
+            <ul class="confirm-list">
+                <li>Нужен отдельный профиль Chrome с ручным входом под тем же аккаунтом, что запущен в игре.</li>
+                <li>При ответе <code>in demand</code> сохраняется метка и отправляется один автоматический <code>continue</code>.</li>
+                <li>Если результат запроса неоднозначен, он останется <code>Unknown</code>; автоматического повтора не будет.</li>
+                <li>На витрине будут проверены <code>MERCHANT</code>, фиолетовая подсветка, предмет, цена, валюта и комиссия.</li>
+            </ul>
+            <label class="checkbox-line">
+                <input type="checkbox" @bind="_allowReadOnlyHover" />
+                <span>
+                    Разрешить одно наведение указателя на подсвеченный предмет для чтения подсказки.
+                    Это не клик и не покупка; без наведения часть полей может быть не видна.
+                </span>
+            </label>
+            <div class="button-row">
+                <button type="button" class="btn btn-primary" disabled="@Busy" @onclick="ConfirmAsync">
+                    @(Busy ? "Создание…" : "Подтвердить переход")
+                </button>
+                <button type="button" class="btn btn-ghost" disabled="@Busy" @onclick="CancelAsync">
+                    Отмена
+                </button>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    private LotJourney? _lastJourney;
+    private bool _allowReadOnlyHover;
+
+    [Parameter]
+    public LotJourney? Journey { get; set; }
+
+    [Parameter]
+    public bool Busy { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> OnConfirm { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(Journey, _lastJourney))
+        {
+            _allowReadOnlyHover = false;
+            _lastJourney = Journey;
+        }
+    }
+
+    private async Task ConfirmAsync()
+    {
+        if (Busy)
+        {
+            return;
+        }
+
+        await OnConfirm.InvokeAsync(_allowReadOnlyHover);
+    }
+
+    private async Task CancelAsync()
+    {
+        if (Busy)
+        {
+            return;
+        }
+
+        await OnCancel.InvokeAsync();
+    }
+}

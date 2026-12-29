@@ -1,6 +1,16 @@
 @inherits LayoutComponentBase
 
 <div class="app-layout">
+    <nav class="topbar" aria-label="Основная навигация">
+        <div class="topbar-inner">
+            <a class="topbar-brand" href="/">poebota</a>
+            <div class="topbar-links">
+                <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">Главная</NavLink>
+                <NavLink class="nav-link" href="/profiles">Профили</NavLink>
+                <NavLink class="nav-link" href="/logs">Логи лотов</NavLink>
+            </div>
+        </div>
+    </nav>
     @Body
 </div>
 

@@ -1,0 +1,227 @@
+@implements IDisposable
+
+@if (!string.IsNullOrWhiteSpace(_loadError))
+{
+    <div class="alert alert-error" role="alert">@_loadError</div>
+}
+@if (!string.IsNullOrWhiteSpace(_travelError))
+{
+    <div class="alert alert-error" role="alert">@_travelError</div>
+}
+@if (!string.IsNullOrWhiteSpace(_travelMessage))
+{
+    <div class="alert alert-info" role="status">@_travelMessage</div>
+}
+
+<div class="log-toolbar">
+    <div class="log-summary">
+        <span class="count-pill">@_journeys.Count</span>
+        <span class="hint">
+            Путь лота — это лот в одном профиле. Один лот может встречаться в нескольких профилях.
+        </span>
+    </div>
+    @if (HasActiveTravel)
+    {
+        <span class="badge badge-warning">Проверка перехода выполняется</span>
+    }
+</div>
+
+@if (_journeys.Count == 0)
+{
+    <div class="empty-state">
+        @(ProfileId is null
+            ? "Логов пока нет. После первого нового лота здесь появится его путь: публикация, получение, dry-run и дальнейшие шаги."
+            : "У этого профиля пока нет лотов в логе. После первого нового лота здесь появится его путь.")
+    </div>
+}
+else
+{
+    <div class="journey-list">
+        @foreach (var journey in _journeys)
+        {
+            <LotJourneyCard @key="(journey.OfferListingId, journey.SearchProfileId)"
+                            Journey="journey"
+                            TravelBlocked="HasActiveTravel"
+                            OnTravelRequested="RequestTravel" />
+        }
+    </div>
+}
+
+@if (_journeys.Count >= LogLimit)
+{
+    <p class="hint">
+        Показаны последние @LogLimit путей; более старые записи в выборку не входят.
+    </p>
+}
+
+<TravelRequestDialog Journey="_pendingJourney"
+                     Busy="_travelBusy"
+                     OnConfirm="ConfirmTravelAsync"
+                     OnCancel="CancelTravel" />
+
+@code {
+    public const int LogLimit = 200;
+
+    private readonly SemaphoreSlim _reloadGate = new(1, 1);
+    private CancellationTokenSource? _refreshCts;
+    private IReadOnlyList<LotJourney> _journeys = [];
+    private SearchProfileId? _loadedProfileId;
+    private bool _hasLoadedProfile;
+    private bool _hasActiveTravel;
+    private LotJourney? _pendingJourney;
+    private bool _travelBusy;
+    private bool _disposed;
+    private string? _loadError;
+    private string? _travelError;
+    private string? _travelMessage;
+
+    [Parameter]
+    public SearchProfileId? ProfileId { get; set; }
+
+    [Inject]
+    public LotJourneyQueryService Journeys { get; set; } = default!;
+
+    [Inject]
+    public TravelActionService TravelActions { get; set; } = default!;
+
+    private bool HasActiveTravel => _hasActiveTravel;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _refreshCts = new CancellationTokenSource();
+        await ReloadAsync();
+        _ = RefreshLoopAsync(_refreshCts.Token);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!_disposed &&
+            _hasLoadedProfile &&
+            _loadedProfileId != ProfileId)
+        {
+            _pendingJourney = null;
+            _travelError = null;
+            _travelMessage = null;
+            await ReloadAsync();
+        }
+    }
+
+    private async Task RefreshLoopAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                await ReloadAsync();
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Component disposed or circuit closed.
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        await _reloadGate.WaitAsync();
+        try
+        {
+            _loadedProfileId = ProfileId;
+            _hasLoadedProfile = true;
+            _journeys = await Journeys.GetRecentAsync(
+                LocalIdentity.LocalUserId,
+                ProfileId,
+                LogLimit,
+                CancellationToken.None);
+            _hasActiveTravel = await TravelActions.GetActiveAsync(
+                LocalIdentity.LocalUserId,
+                LocalIdentity.LocalGameAccountId,
+                CancellationToken.None) is not null;
+            _loadError = null;
+        }
+        catch (Exception)
+        {
+            _loadError = "Не удалось загрузить логи лотов. Проверьте локальную БД и логи приложения.";
+        }
+        finally
+        {
+            _reloadGate.Release();
+        }
+    }
+
+    private void RequestTravel(LotJourney journey)
+    {
+        _travelError = null;
+        _travelMessage = null;
+        if (_hasActiveTravel)
+        {
+            _travelError = "По аккаунту уже есть активное действие. Дождитесь его завершения или остановите.";
+            return;
+        }
+
+        _pendingJourney = journey;
+    }
+
+    private void CancelTravel()
+    {
+        _pendingJourney = null;
+    }
+
+    private async Task ConfirmTravelAsync(bool allowReadOnlyHover)
+    {
+        if (_travelBusy || _pendingJourney is null)
+        {
+            return;
+        }
+
+        var journey = _pendingJourney;
+        _travelBusy = true;
+        _travelError = null;
+        _travelMessage = null;
+        try
+        {
+            var result = await TravelActions.CreateAsync(
+                LocalIdentity.LocalUserId,
+                LocalIdentity.LocalGameAccountId,
+                new CreateTravelActionCommand(
+                    journey.OfferListingId,
+                    journey.SearchProfileId,
+                    journey.DecisionId,
+                    allowReadOnlyHover),
+                CancellationToken.None);
+            if (!result.IsSuccess)
+            {
+                _travelError = DisplayText.TravelCreateErrorText(result.Error);
+                return;
+            }
+
+            _travelMessage = "Проверка перехода поставлена в очередь. Покупка в этом действии не выполняется.";
+            _pendingJourney = null;
+            await ReloadAsync();
+        }
+        catch (Exception)
+        {
+            _travelError = "Не удалось создать действие перехода. Проверьте логи приложения.";
+        }
+        finally
+        {
+            _travelBusy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _refreshCts?.Cancel();
+        _refreshCts?.Dispose();
+        _reloadGate.Dispose();
+        GC.SuppressFinalize(this);
+    }
+}

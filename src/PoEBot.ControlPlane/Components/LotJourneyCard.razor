@@ -1,0 +1,117 @@
+<article class="journey-card">
+    <div class="journey-head">
+        <div class="journey-main">
+            <div class="journey-kicker">
+                <a class="journey-profile"
+                   href="@($"/profiles/{Journey.SearchProfileId.Value}/log")">
+                    @Journey.ProfileName
+                </a>
+                <span class="badge @DisplayText.JourneyOutcomeBadgeClass(Journey.Outcome)">
+                    @DisplayText.JourneyOutcomeText(Journey.Outcome)
+                </span>
+            </div>
+            <div class="journey-title">@DisplayText.ItemTitle(Journey.Offer)</div>
+            @if (!string.IsNullOrWhiteSpace(DisplayText.ItemSubtitle(Journey.Offer)))
+            {
+                <div class="journey-subtitle">@DisplayText.ItemSubtitle(Journey.Offer)</div>
+            }
+        </div>
+        <div class="price-box">
+            <span class="price">@DisplayText.FormatPrice(Journey.Offer)</span>
+            <span class="fee">Комиссия: @DisplayText.FormatFee(Journey.Offer)</span>
+        </div>
+    </div>
+
+    <div class="journey-meta">
+        <span>Источник: @DisplayText.SourceLabel(Journey.Offer.SourceId.Value)</span>
+        <span>Лига: @Journey.Offer.LeagueId.Value</span>
+        <span>Продавец: @(Journey.Offer.Seller ?? "не указан")</span>
+        <span>Метод: @(Journey.Offer.Method ?? "—")</span>
+        @if (Journey.TotalDurationMs is not null)
+        {
+            <span>Всего от публикации: @DisplayText.FormatDuration(Journey.TotalDurationMs)</span>
+        }
+    </div>
+
+    @if (Journey.TravelActionCount > 1)
+    {
+        <div class="journey-note">
+            Показана последняя проверка перехода; всего попыток: @Journey.TravelActionCount.
+        </div>
+    }
+
+    <div class="journey-pipeline-head">
+        <span>Шаги лота</span>
+        <span class="journey-legend">
+            Справа — время от предыдущего события; у незавершённых шагов — «—».
+        </span>
+    </div>
+
+    <div class="journey-steps">
+        @foreach (var step in Journey.Steps)
+        {
+            <div class="journey-step @DisplayText.StepCssClass(step.Status)">
+                <span class="step-marker" aria-hidden="true"></span>
+                <div class="step-body">
+                    <div class="step-title-row">
+                        <span class="step-title">@step.Title</span>
+                        @if (DisplayText.StepStatusText(step.Status) is { } statusText)
+                        {
+                            <span class="step-state">@statusText</span>
+                        }
+                    </div>
+                    <div class="step-time">@DisplayText.FormatTimeWithMilliseconds(step.AtUtc)</div>
+                    @if (!string.IsNullOrWhiteSpace(step.Reason))
+                    {
+                        <div class="step-reason">@step.Reason</div>
+                    }
+                </div>
+                <div class="step-duration @(step.DurationMs is null ? "is-empty" : null)">
+                    @if (step.DurationMs is { } durationMs)
+                    {
+                        <span class="duration-value">@DisplayText.FormatMs(durationMs)</span>
+                        <span class="duration-unit">мс</span>
+                    }
+                    else
+                    {
+                        <span class="duration-empty">—</span>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (Journey.DryRunOutcome == DryRunOutcome.WouldPass)
+    {
+        <div class="journey-actions">
+            <button type="button" class="btn btn-small btn-primary"
+                    disabled="@TravelBlocked"
+                    @onclick="RequestTravelAsync">
+                Проверить переход…
+            </button>
+            @if (TravelBlocked)
+            {
+                <span class="hint">По аккаунту уже выполняется проверка перехода.</span>
+            }
+        </div>
+    }
+</article>
+
+@code {
+    [Parameter]
+    public LotJourney Journey { get; set; } = default!;
+
+    [Parameter]
+    public bool TravelBlocked { get; set; }
+
+    [Parameter]
+    public EventCallback<LotJourney> OnTravelRequested { get; set; }
+
+    private async Task RequestTravelAsync()
+    {
+        if (!TravelBlocked)
+        {
+            await OnTravelRequested.InvokeAsync(Journey);
+        }
+    }
+}

@@ -135,6 +135,12 @@ public sealed class TravelActionService
         CancellationToken cancellationToken) =>
         await _store.GetAsync(id, cancellationToken);
 
+    public async Task<TravelAction?> GetActiveAsync(
+        UserId ownerId,
+        GameAccountId accountId,
+        CancellationToken cancellationToken) =>
+        await _store.GetActiveAsync(ownerId, accountId, cancellationToken);
+
     public async Task RecoverInterruptedAsync(
         UserId ownerId,
         GameAccountId accountId,

@@ -1,0 +1,42 @@
+@page "/logs"
+
+<PageTitle>poebota — логи лотов</PageTitle>
+
+<div class="shell">
+    <header class="hero hero-compact">
+        <div>
+            <div class="eyebrow">История лотов</div>
+            <h1>Логи лотов</h1>
+            <p class="hero-copy">
+                Все лоты всех профилей в одном месте. Для каждого лота показан путь от публикации
+                до последнего доступного шага: получение ботом, dry-run, проверка перехода и её результат.
+                Дата и время события показываются мелко, а время шага — крупно в миллисекундах.
+            </p>
+            <div class="badge-row">
+                <span class="badge badge-dry">LIVE + POLLING</span>
+                <span class="badge badge-muted">БЕЗ ПОКУПОК</span>
+            </div>
+        </div>
+    </header>
+
+    <section class="panel feed-panel">
+        <div class="section-head">
+            <div>
+                <h2>Все профили</h2>
+                <p class="section-copy">
+                    Один лот может быть найден несколькими профилями — у каждого профиля свой путь
+                    и свои правила dry-run. Покупка в текущем срезе не реализована; после проверенной
+                    витрины она отображается как недоступный следующий шаг.
+                </p>
+            </div>
+            <a class="btn btn-small" href="/profiles">Профили</a>
+        </div>
+
+        <LotLogView />
+    </section>
+
+    <footer class="footer">
+        <span>Панель слушает только loopback-интерфейс этой машины.</span>
+        <span>Лог строится из опубликованных данных лотов, dry-run и проверок перехода.</span>
+    </footer>
+</div>

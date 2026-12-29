@@ -1,0 +1,183 @@
+@page "/profiles"
+
+<PageTitle>poebota — профили поиска</PageTitle>
+
+<div class="shell">
+    <header class="hero hero-compact">
+        <div>
+            <div class="eyebrow">Настройка поисков</div>
+            <h1>Профили</h1>
+            <p class="hero-copy">
+                Профиль задаёт торговую ссылку, правила цены и комиссии, а также интервал polling.
+                Кнопка <strong>«Лог лотов»</strong> на карточке открывает историю только этого профиля.
+                Главная страница теперь отвечает только за состояние воркеров и браузера.
+            </p>
+            <div class="badge-row">
+                <span class="badge badge-dry">DRY-RUN ПО УМОЛЧАНИЮ</span>
+                <span class="badge badge-muted">БЕЗ ПОКУПОК</span>
+            </div>
+        </div>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(_loadError))
+    {
+        <div class="alert alert-error" role="alert">@_loadError</div>
+    }
+    @if (!string.IsNullOrWhiteSpace(_formError))
+    {
+        <div class="alert alert-error" role="alert">@_formError</div>
+    }
+    @if (!string.IsNullOrWhiteSpace(_actionMessage))
+    {
+        <div class="alert alert-info" role="status">@_actionMessage</div>
+    }
+
+    <section class="panel">
+        <div class="section-head">
+            <div>
+                <h2>@(_editingProfileId is null ? "Добавить поиск" : "Редактировать поиск")</h2>
+                <p class="section-copy">
+                    Вставьте ссылку на поиск PoE2. Состояние поиска декодируется локально;
+                    поддерживается только статус <strong>Instant Buyout Only</strong>.
+                </p>
+            </div>
+            @if (_editingProfileId is not null)
+            {
+                <button type="button" class="btn btn-ghost" @onclick="ResetForm">Отменить редактирование</button>
+            }
+        </div>
+
+        <form class="form-grid" @onsubmit="SaveProfileAsync" @onsubmit:preventDefault>
+            <label class="field field-wide">
+                <span>Ссылка на поиск</span>
+                <input type="url" @bind="_sourceUrl" disabled="@(_editingProfileId is not null)"
+                       placeholder="https://pathofexile2.com/trade/search/poe2/Conquerors%20of%20Wraeclast/…"
+                       autocomplete="off" spellcheck="false" required />
+                <small>Старый домен <code>/trade2/...</code> и новый <code>/trade/...</code> поддерживаются. Параметр <code>q</code> необязателен.</small>
+            </label>
+
+            <label class="field">
+                <span>Название профиля</span>
+                <input type="text" @bind="_name" maxlength="200" placeholder="Например, дешёвые кольца" required />
+            </label>
+
+            <label class="field">
+                <span>Валюта лота</span>
+                <input type="text" @bind="_currency" placeholder="greater-exalted-orb" autocomplete="off" required />
+                <small>Точный ID валюты из лота. Без конвертации.</small>
+            </label>
+
+            <label class="field">
+                <span>Максимальная цена</span>
+                <input type="number" step="any" min="0.00000001" @bind="_maxPrice"
+                       @bind:culture="System.Globalization.CultureInfo.InvariantCulture" required />
+            </label>
+
+            <label class="field">
+                <span>Максимальная комиссия, золото</span>
+                <input type="number" min="0" step="1" @bind="_maxGoldFee" required />
+            </label>
+
+            <label class="field">
+                <span>Интервал опроса, секунд</span>
+                <input type="number" min="5" max="3600" step="1" @bind="_pollIntervalSeconds" required />
+                <small>От 5 до 3600 секунд.</small>
+            </label>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary" disabled="@_saving">
+                    @(_saving ? "Сохранение…" : _editingProfileId is null ? "Импортировать поиск" : "Сохранить изменения")
+                </button>
+                @if (_editingProfileId is not null)
+                {
+                    <span class="hint">Ссылка и baseline не меняются; обновляются название, правила и интервал.</span>
+                }
+            </div>
+        </form>
+    </section>
+
+    <section class="panel">
+        <div class="section-head">
+            <div>
+                <h2>Профили поиска</h2>
+                <p class="section-copy">
+                    Первый успешный опрос запоминает первичную выдачу как baseline. Новыми считаются только
+                    лоты, появившиеся после неё. «Лог лотов» показывает только лоты этого профиля.
+                </p>
+            </div>
+            <span class="count-pill">@_profiles.Count</span>
+        </div>
+
+        @if (_profiles.Count == 0)
+        {
+            <div class="empty-state">
+                Профилей пока нет. Добавьте торговую ссылку выше — после этого появится baseline, а затем и новые лоты.
+            </div>
+        }
+        else
+        {
+            <div class="profile-list">
+                @foreach (var item in _profiles)
+                {
+                    var profile = item.Profile;
+                    <article class="profile-card @(profile.Enabled ? "" : "is-disabled")">
+                        <div class="profile-main">
+                            <div class="profile-title-row">
+                                <h3>@profile.Name</h3>
+                                <span class="badge">@DisplayText.SourceLabel(profile.SourceId.Value)</span>
+                                @if (!profile.Enabled)
+                                {
+                                    <span class="badge badge-muted">выключен</span>
+                                }
+                            </div>
+                            <div class="profile-meta">
+                                <span>Лига: @profile.LeagueId.Value</span>
+                                <span>Валюта: <code>@profile.Policy.AllowedCurrency.Value</code></span>
+                                <span>Цена ≤ @DisplayText.FormatDecimal(profile.Policy.MaxPrice.Amount)</span>
+                                <span>Комиссия ≤ @profile.Policy.MaxGoldFee.Value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)</span>
+                                <span>Интервал: @((int)profile.PollInterval.TotalSeconds) с</span>
+                            </div>
+                            <div class="status-line @DisplayText.ProfileStatusClass(item)">
+                                <span class="status-dot @DisplayText.ProfileStatusDotClass(item)"></span>
+                                <span>@DisplayText.ProfileStatusText(item)</span>
+                            </div>
+                            @if (item.State.LastSuccessAtUtc is not null)
+                            {
+                                <div class="profile-fineprint">
+                                    Baseline: @(item.State.BaselineEstablished ? DisplayText.FormatTime(item.State.BaselineCutoffUtc) : "ещё не собран")
+                                    · Последний успех: @DisplayText.FormatTime(item.State.LastSuccessAtUtc)
+                                </div>
+                            }
+                        </div>
+                        <div class="profile-actions">
+                            <a class="btn btn-small" href="@($"/profiles/{profile.Id.Value}/log")">Лог лотов</a>
+                            <button type="button" class="btn btn-small btn-primary" disabled="@(!profile.Enabled)"
+                                    @onclick="() => RequestSync(profile)">Синхронизировать</button>
+                            <button type="button" class="btn btn-small" @onclick="() => ToggleEnabledAsync(item)">
+                                @(profile.Enabled ? "Выключить" : "Включить")
+                            </button>
+                            <button type="button" class="btn btn-small" @onclick="() => StartEdit(profile)">Изменить</button>
+                            @if (_pendingDeleteId == profile.Id)
+                            {
+                                <button type="button" class="btn btn-small btn-danger" @onclick="() => DeleteAsync(profile)">
+                                    Подтвердить удаление
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-small btn-ghost" @onclick="() => RequestDelete(profile)">
+                                    Удалить
+                                </button>
+                            }
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+
+    <footer class="footer">
+        <span>Панель слушает только loopback-интерфейс этой машины.</span>
+        <span>Настройка профилей вынесена с главной страницы; история лотов доступна во вкладке «Логи лотов».</span>
+    </footer>
+</div>

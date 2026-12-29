@@ -62,6 +62,7 @@ builder.Services.AddDbContextFactory<PoEBotDbContext>(options => options.UseSqli
 builder.Services.AddScoped<ISearchProfileRepository, SqliteSearchProfileRepository>();
 builder.Services.AddScoped<IPollingStore, SqlitePollingStore>();
 builder.Services.AddScoped<IFeedQueryRepository, SqliteFeedQueryRepository>();
+builder.Services.AddScoped<ILotJourneyQueryRepository, SqliteLotJourneyQueryRepository>();
 builder.Services.AddSingleton<TradeRateLimiter>();
 builder.Services.AddSingleton<ITradeLinkImporter, TradeLinkImporter>();
 builder.Services.AddHttpClient<ITradeReadClient, HttpTradeReadClient>(client =>
@@ -76,6 +77,7 @@ builder.Services.AddHttpClient<ITradeReadClient, HttpTradeReadClient>(client =>
     });
 builder.Services.AddScoped<SearchProfileService>();
 builder.Services.AddScoped<FeedQueryService>();
+builder.Services.AddScoped<LotJourneyQueryService>();
 builder.Services.AddScoped<PollingCoordinator>();
 builder.Services.AddSingleton<PollingWorker>();
 builder.Services.AddHostedService(services => services.GetRequiredService<PollingWorker>());

@@ -1,0 +1,70 @@
+@page "/profiles/{ProfileId:guid}/log"
+
+<PageTitle>@DocumentTitle</PageTitle>
+
+<div class="shell">
+    <header class="hero hero-compact">
+        <div>
+            <div class="eyebrow">Профиль поиска</div>
+            <h1>@(_profile?.Name ?? "Лог профиля")</h1>
+            <p class="hero-copy">
+                История только этого профиля: его лоты, решения dry-run и проверки перехода.
+                Другие профили в этот лог не попадают.
+            </p>
+            @if (_profile is not null)
+            {
+                <div class="badge-row">
+                    <span class="badge">@DisplayText.SourceLabel(_profile.SourceId.Value)</span>
+                    <span class="badge badge-muted">Лига: @_profile.LeagueId.Value</span>
+                    <span class="badge @(_profile.Enabled ? "badge-success" : "badge-muted")">
+                        @(_profile.Enabled ? "включён" : "выключен")
+                    </span>
+                </div>
+            }
+        </div>
+        <div class="hero-actions">
+            <a class="btn" href="/profiles">← К профилям</a>
+            <a class="btn btn-ghost" href="/logs">Все логи</a>
+        </div>
+    </header>
+
+    @if (_loading)
+    {
+        <div class="empty-state">Загрузка профиля…</div>
+    }
+    else if (!string.IsNullOrWhiteSpace(_loadError))
+    {
+        <div class="alert alert-error" role="alert">@_loadError</div>
+    }
+    else if (_profile is null)
+    {
+        <div class="alert alert-error" role="alert">
+            Профиль не найден. Возможно, он был удалён; его история удаляется вместе с профилем.
+        </div>
+        <div class="button-row panel-actions">
+            <a class="btn btn-primary" href="/profiles">Вернуться к профилям</a>
+        </div>
+    }
+    else
+    {
+        <section class="panel feed-panel">
+            <div class="section-head">
+                <div>
+                    <h2>Лоты профиля</h2>
+                    <p class="section-copy">
+                        Профиль: <strong>@_profile.Name</strong> · лига @_profile.LeagueId.Value · валюта
+                        <code>@_profile.Policy.AllowedCurrency.Value</code> · цена ≤
+                        @DisplayText.FormatDecimal(_profile.Policy.MaxPrice.Amount) · комиссия ≤
+                        @_profile.Policy.MaxGoldFee.Value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) золота.
+                    </p>
+                </div>
+            </div>
+            <LotLogView ProfileId="new SearchProfileId(ProfileId)" />
+        </section>
+    }
+
+    <footer class="footer">
+        <span>Панель слушает только loopback-интерфейс этой машины.</span>
+        <span>Лог профиля содержит только лоты этого профиля.</span>
+    </footer>
+</div>
